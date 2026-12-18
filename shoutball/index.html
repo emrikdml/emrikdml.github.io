@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shoutball FC">
+<meta name="theme-color" content="#000000">
 <title>Shoutball FC</title>
 <style>
   body { margin: 0; background: #14261a; color: #eee; font-family: Segoe UI, Arial, sans-serif; display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; }
@@ -24,6 +29,16 @@
   #lobby { background: rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; }
   #code { font-size: 26px; font-weight: 700; letter-spacing: 3px; color: #ffd54f; }
   .hide { display: none; }
+  /* full-screen play mode: the pitch fills the screen, a small bar floats on top */
+  #playbar { display: none; }
+  body.play { padding: 0; display: block; height: 100vh; height: 100dvh; overflow: hidden; background: #000; }
+  body.play #side, body.play #hud, body.play #clips, body.play #diag, body.play #status { display: none; }
+  body.play #left { position: fixed; inset: 0; max-width: none; justify-content: center; align-items: center; gap: 0; }
+  body.play canvas { width: auto; height: auto; max-width: 100vw; max-height: 100vh; max-height: 100dvh; border-radius: 0; }
+  body.play #heard { display: none; }
+  body.play #playbar { display: flex; position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); justify-content: flex-end; gap: 8px; padding-right: max(10px, env(safe-area-inset-right)); z-index: 5; pointer-events: none; }
+  body.play #playbar button { pointer-events: auto; opacity: 0.85; min-height: 46px; font-size: 14px; padding: 6px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+  #mic2.on { background: #ef5350; color: #fff; }
 </style>
 </head>
 <body>
@@ -32,6 +47,7 @@
   <canvas id="pitch" width="900" height="540"></canvas>
   <div id="heard">Choose a mode on the right.</div>
   <div id="status">Mic: off</div>
+  <div id="playbar"><button id="mic2" class="primary">🎤 Start mic</button><button id="pause2">⏸ Pause</button><button id="exitPlay">✕ Exit</button></div>
   <div id="clips" class="hide"><b>Clips</b> <small>the last 8–16 seconds of play, with score and captions</small><div id="clipList"></div></div>
   <details id="diag"><summary>Diagnostics log</summary>
     <p class="dhint">Records mic events, errors, freezes and memory. If something goes wrong, tap Copy log and send it.</p>
@@ -59,7 +75,7 @@
   <div><code>clip</code> save the last few seconds as a video &nbsp; <code>dribble</code> burst past a defender &nbsp; <code>hold</code> shield the ball</div>
   <div><code>pause</code> or <code>stop</code> &nbsp; <code>resume</code> &nbsp; <code>end game</code> &nbsp; <code>restart</code> <code>score</code> <code>time</code><br>Tap the pitch or press P to pause and resume. After a goal, play restarts by itself in 2 seconds.</div>
   <p style="margin:8px 0">Blue attacks right, Red attacks left. Near goal the game slows down so you can say "shoot". Your players never stand still: when the other team has the ball, the nearest one closes in and tackles; when you have it, the others run into open space for their position.</p>
-  <button id="mic" class="primary">Start mic</button><button id="pauseBtn" disabled>Pause</button><button id="endBtn" disabled>End game</button><button id="clipBtn" title="Saves the last 8 to 16 seconds">Clip</button><button id="restartBtn">Restart match</button>
+  <button id="mic" class="primary">Start mic</button><button id="pauseBtn" disabled>Pause</button><button id="endBtn" disabled>End game</button><button id="clipBtn" title="Saves the last 8 to 16 seconds">Clip</button><button id="restartBtn">Restart match</button><button id="fullBtn" class="primary">⛶ Full screen</button>
   <p style="margin:6px 0"><label>Your formation <select id="formation"></select></label> <span id="formNote"></span></p>
   <p style="margin:6px 0"><label>CPU level <select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label> <small>(solo games)</small></p>
   <p style="margin:6px 0"><label>Game speed <select id="speed"><option value="0.45">Slow</option><option value="0.65" selected>Normal</option><option value="1">Fast</option></select></label> <span id="speedNote" class="hide">(set by the host)</span></p>
@@ -308,7 +324,7 @@ const shotWait = [null, null];
 function word(t, w) {
   if (shotWait[t]) {   // collecting "shoot top right corner" etc.
     const k = shotWord(w);
-    if (k) { shotWait[t].mods[k] = true; clearTimeout(shotWait[t].timer); shotWait[t].timer = setTimeout(() => fireShot(t), 350); return true; }
+    if (k) { shotWait[t].mods[k] = true; clearTimeout(shotWait[t].timer); shotWait[t].timer = setTimeout(() => fireShot(t), 180); return true; }
     if (['to', 'the', 'at', 'in', 'into', 'it', 'a'].includes(w)) return true;
     clearTimeout(shotWait[t].timer); fireShot(t);
   }
@@ -321,9 +337,9 @@ function word(t, w) {
   if (STARTWORDS.includes(w)) { command(t, 'kickoff'); return true; }
   for (const [cmd, list] of Object.entries(WORDS)) if (list.includes(w)) {
     if (cmd === 'shoot' && G.state === 'playing' && G.ball.owner && G.ball.owner.team === t) {   // wait a moment for "left", "top corner", "hard"...
-      shotWait[t] = { mods: {}, timer: setTimeout(() => fireShot(t), 300) }; return true;
+      shotWait[t] = { mods: {}, timer: setTimeout(() => fireShot(t), 120) }; return true;
     }
-    if (cmd === 'pass') pending[t] = setTimeout(() => { pending[t] = null; command(t, 'pass'); }, 400);
+    if (cmd === 'pass') pending[t] = setTimeout(() => { pending[t] = null; command(t, 'pass'); }, 150);
     else command(t, cmd);
     return true;
   }
@@ -460,10 +476,11 @@ function teamAI(t, c, dt, human) {
       jog = false; spread = false;
     }
     else if (!c && b.passTarget && b.passTarget.team === t && Math.hypot(b.vx, b.vy) > 60) { [tx, ty] = p.tx != null ? [p.tx, p.ty] : roleSpot(p, 'att'); }   // a teammate's pass: leave it to him
-    else if (!c && p === byBall[0]) { tx = b.x; ty = b.y; speed = 125; jog = false; spread = false; }   // loose ball: nearest goes for it
+    else if (!c && p === byBall[0]) { tx = b.x; ty = b.y; speed = human ? 165 : 125; jog = false; spread = false; }   // loose ball: nearest goes for it
     else if (carrier && pressers.has(p)) {                                                             // they have it: nearest closes down and tackles
       tx = carrier.x; ty = carrier.y; speed = ment === 'press' ? 130 : 125; jog = false; spread = false;
-      if (G.ko == null && !carrier.gk && dist(p, carrier) < 34 && p.tackleCd <= 0) { p.lunge = 0.45; p.tried = false; p.auto = true; p.tackleCd = 1.4; }
+      if (human && p === byBall[0]) { tx = carrier.x - d * 16; speed = ment === 'press' ? 180 : 170; }   // your nearest man sprints at the carrier at once, faster than he can run, and goes goal-side of him
+      if (G.ko == null && !carrier.gk && dist(p, carrier) < (human ? 40 : 34) && p.tackleCd <= 0) { p.lunge = 0.45; p.tried = false; p.auto = true; p.tackleCd = 1.4; }
     }
     else if (carrier && p === blocker) {   // stand in the carrier's path, between him and our goal
       const gx = d > 0 ? 0 : W, v = Math.hypot(gx - carrier.x, H / 2 - carrier.y) || 1;
@@ -916,7 +933,7 @@ function offline(msg) { $('hostBtn').disabled = true; $('joinBtn').disabled = tr
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-let micWait = 0, recFails = 0;
+let micWait = 0, recFails = 0, recStartT = 0;
 function micStarting() {
   $('status').textContent = 'Mic: starting… allow the microphone if your browser or Claude asks.';
   clearTimeout(micWait);
@@ -935,9 +952,17 @@ $('mic').onclick = () => {
   if (rec && $('mic').textContent === 'Mic on') { log('mic', 'Already listening'); $('status').textContent = 'Mic: already listening. Say a command.'; return; }
   if (rec) { try { rec.onend = null; rec.abort(); } catch (e) {} rec = null; log('mic', 'Earlier mic start never answered: reset and trying again'); }
   micStarting(); recFails = 0;
-  rec = new SR(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
-  rec.onstart = () => { clearTimeout(micWait); log('mic', 'Browser speech listening'); $('mic').textContent = 'Mic on'; $('status').textContent = 'Mic: listening. Say "start".'; };
-  rec.onresult = e => { recFails = 0; for (let i = e.resultIndex; i < e.results.length; i++) processText(e.results[i][0].transcript, e.results[i].isFinal); };
+  rec = new SR(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 4;
+  rec.onstart = () => { recStartT = performance.now(); clearTimeout(micWait); log('mic', 'Browser speech listening'); $('mic').textContent = 'Mic on'; $('status').textContent = 'Mic: listening. Say "start".'; };
+  rec.onresult = e => {
+    recFails = 0;
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      let txt = r[0].transcript;
+      if (!hasCmd(txt)) for (let a = 1; a < r.length; a++) if (hasCmd(r[a].transcript)) { txt = r[a].transcript; break; }   // the best guess missed a command, but another guess has one
+      processText(txt, r.isFinal);
+    }
+  };
   rec.onerror = e => {
     log('mic', 'Browser speech error: ' + e.error);
     $('status').textContent = 'Mic error: ' + e.error + '. Type commands below instead.';
@@ -947,12 +972,43 @@ $('mic').onclick = () => {
   rec.onend = () => {
     if (!rec) return;
     log('mic', 'Browser speech ended, restart ' + (recFails + 1) + ' of 5');
+    if (performance.now() - recStartT > 1500) recFails = 0;   // only quick back-to-back failures count; normal silence timeouts just restart
     if (++recFails > 5) { rec = null; $('mic').textContent = 'Start mic'; $('status').textContent = 'Mic keeps stopping. Press Start mic again, or type commands.'; return; }
-    setTimeout(() => { if (rec) try { rec.start(); } catch (e) {} }, 400);
+    setTimeout(() => { if (rec) try { rec.start(); } catch (e) {} }, recFails > 1 ? 300 : 0);   // restart at once so no words are lost
   };
   rec.onaudiostart = () => log('mic', 'Audio started');
   try { rec.start(); log('mic', 'Browser speech start() called'); } catch (e) { rec = null; clearTimeout(micWait); log('mic', 'start() threw: ' + (e && (e.name + ' ' + e.message))); $('status').textContent = 'Mic not allowed here (' + (e && e.name) + '). Type commands below.'; }
 };
+function hasCmd(text) {
+  return text.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).some(w => w && (CLIPWORDS.includes(w) || STARTWORDS.includes(w) || CURLWORDS.includes(w) || !!shotWord(w) || Object.values(WORDS).some(l => l.includes(w)) || Object.values(NAMEWORDS).some(l => l.includes(w))));
+}
+// ---------------- full-screen play mode ----------------
+function enterPlay() {
+  if (mode === 'idle') $('soloBtn').onclick();
+  document.body.classList.add('play'); scrollTo(0, 0);
+  const el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
+  let real = false;
+  if (rf && document.fullscreenEnabled !== false) try { const pr = rf.call(el, { navigationUI: 'hide' }); real = true; if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+  try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+  const iphone = /iPhone|iPod/i.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (iphone && !standalone) say('Turn sideways. More room: tap aA, then Hide Toolbar');
+  log('info', 'Full screen on (' + (real ? 'browser full screen' : 'page fills the screen') + ')');
+}
+function exitPlay() {
+  document.body.classList.remove('play');
+  const ef = document.exitFullscreen || document.webkitExitFullscreen;
+  if ((document.fullscreenElement || document.webkitFullscreenElement) && ef) try { const pr = ef.call(document); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+}
+$('fullBtn').onclick = enterPlay;
+$('exitPlay').onclick = exitPlay;
+$('mic2').onclick = () => $('mic').onclick();   // same click, so the mic permission prompt still works
+$('pause2').onclick = () => togglePause();
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement)) document.body.classList.remove('play'); }));
+setInterval(() => {   // keep the floating bar in step with the main buttons
+  const on = $('mic').textContent === 'Mic on';
+  $('mic2').textContent = on ? '🎤 Listening' : '🎤 Start mic'; $('mic2').classList.toggle('on', on);
+  $('pause2').textContent = $('pauseBtn').textContent === 'Resume' ? '▶ Resume' : '⏸ Pause'; $('pause2').disabled = $('pauseBtn').disabled;
+}, 250);
 // Command box. Words act as soon as they are complete, so a phone keyboard's mic button works as voice control.
 let typedIdle = 0;
 function typedFinish(el) { if (el.value.trim()) processText(el.value, true); el.value = ''; }
