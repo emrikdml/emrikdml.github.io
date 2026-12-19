@@ -524,7 +524,7 @@ function cpuTeam(t, c, dt) {
 function goal(t) {   // the game freezes where the goal went in for a short celebration, then lines up and kicks off
   G.score[t]++; G.state = 'goal'; G.stats.goals[t]++;
   say('GOAL for ' + TEAM[t].label + '! ' + G.score[0] + ' - ' + G.score[1]);
-  G.koNext = 1 - t; G.restartT = 1.8;
+  G.koNext = 1 - t; G.restartT = 6;   // celebration, then a slow-motion replay (skippable), then kick-off
 }
 
 function update(dt) {
@@ -768,11 +768,11 @@ function drawFx() {
   ctx.restore();
 }
 
-function draw(S) {
+function draw(S, replay) {
   if (!pitchImg) makePitch();
   ctx.drawImage(pitchImg, 0, 0);   // the grass is painted on the canvas, so recorded clips are green, not black
   if (!S || !S.p) return;
-  fxWatch(S);
+  if (!replay) fxWatch(S);
   const order = S.p.map((xy, i) => i).filter(i => Array.isArray(S.p[i])).sort((a, b) => S.p[a][1] - S.p[b][1]);   // back to front
   for (const i of order) {
     const xy = S.p[i], [team, name] = ORDER[i], gk = name === 'GK';
@@ -780,7 +780,7 @@ function draw(S) {
     ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Segoe UI, Arial'; ctx.textAlign = 'center';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.strokeText(name, xy[0], xy[1] - 44); ctx.fillText(name, xy[0], xy[1] - 44);
   }
-  if (Array.isArray(S.b)) drawBall(S);
+  if (Array.isArray(S.b)) { drawTrail(S); drawBall(S); }
 
   // speech bubbles: what each player last said (the funny part on stream)
   const bubbles = [[0, myTeam === 0 ? myHeard : oppHeard], [1, myTeam === 1 ? myHeard : oppHeard]];
@@ -797,12 +797,15 @@ function draw(S) {
   const lanes = ['left', 'middle', 'right'];
   ctx.fillText('Blue ' + ((S.fm || [])[0] || '') + ': ' + (S.m || [])[0] + ', ' + lanes[((S.ln || [])[0] || 0) + 1], 14, H - 14);
   ctx.textAlign = 'right'; ctx.fillText('Red ' + ((S.fm || [])[1] || '') + ': ' + (S.m || [])[1] + ', ' + lanes[((S.ln || [])[1] || 0) + 1], W - 14, H - 14);
-  if (S.sl && S.s === 'playing') { ctx.font = 'bold 34px Segoe UI, Arial'; ctx.fillStyle = '#ffd54f'; ctx.textAlign = 'center'; ctx.fillText('SHOOT?', W / 2, 80); }
+  if (S.sl && S.s === 'playing' && !replay) { ctx.font = 'bold 34px Segoe UI, Arial'; ctx.fillStyle = '#ffd54f'; ctx.textAlign = 'center'; ctx.fillText('SHOOT?', W / 2, 80); }
   if (S.s !== 'playing') {
-    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, H / 2 - 40, W, 80);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 28px Segoe UI, Arial'; ctx.textAlign = 'center';
-    const msg = { waiting: 'Say "start"', paused: 'Paused - tap or say "resume"', goal: 'Starting in ' + (S.rt || 1) + '…', over: 'Match over - say "start" for a new one' }[S.s] || '';
-    ctx.fillText(mode === 'guest' && !hostHere ? 'Waiting for the host...' : msg, W / 2, H / 2 + 10);
+    const msg = { waiting: 'Say "start"', paused: 'Paused - tap or say "resume"', goal: (S.rt || 1) <= 1 ? 'Kick off…' : '', over: 'Match over - say "start" for a new one' }[S.s] || '';
+    const txt = mode === 'guest' && !hostHere ? 'Waiting for the host...' : msg;
+    if (txt) {
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, H / 2 - 40, W, 80);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 28px Segoe UI, Arial'; ctx.textAlign = 'center';
+      ctx.fillText(txt, W / 2, H / 2 + 10);
+    }
   }
   drawFx();
   if (S.s === 'over' && S.st) {   // full-time numbers, so a screenshot or clip tells the whole story
@@ -823,7 +826,7 @@ function draw(S) {
   ctx.font = 'bold 15px Segoe UI, Arial'; ctx.textAlign = 'center';
   const sb = 'BLUE ' + sc[0] + ' - ' + sc[1] + ' RED   ' + Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0');
   const sw = ctx.measureText(sb).width + 24; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(W / 2 - sw / 2, 8, sw, 26); ctx.fillStyle = '#fff'; ctx.fillText(sb, W / 2, 27);
-  if (S.l && performance.now() - lineShownAt < 3500) {
+  if (!replay && S.l && performance.now() - lineShownAt < 3500) {
     ctx.font = 'bold 17px Segoe UI, Arial'; const lw = Math.min(W - 40, ctx.measureText(S.l).width + 28);
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(W / 2 - lw / 2, H - 62, lw, 30); ctx.fillStyle = '#ffd54f'; ctx.fillText(String(S.l).slice(0, 70), W / 2, H - 41);
   }
@@ -832,7 +835,7 @@ function draw(S) {
   $('score').textContent = 'Blue ' + sc[0] + ' - ' + sc[1] + ' Red';
   const t = Math.max(0, S.t || 0);
   $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-  if (typeof S.q === 'number' && S.q !== lastLineSeq) {
+  if (!replay && typeof S.q === 'number' && S.q !== lastLineSeq) {
     lastLineSeq = S.q; lineShownAt = performance.now(); $('heard').textContent = String(S.l || '');
     if ($('tts').checked && S.l && 'speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(S.l)); u.rate = 1.15; speechSynthesis.speak(u); }
   }
@@ -880,6 +883,7 @@ const CLIPWORDS = ['clip', 'clips', 'clipped', 'clipper', 'klip', 'flip'];
 
 // ---------------- local input: voice words go to the game or to the host ----------------
 function localWord(w) {
+  if (rp && ['skip', 'skipped', 'next', 'okay', 'ok'].includes(w)) { skipReplay(); return true; }
   if (CLIPWORDS.includes(w)) { makeClip(); return true; }   // a clip is made on this screen, never sent to the host
   if (mode === 'idle') return false;
   if (mode === 'guest') {
@@ -1043,6 +1047,7 @@ $('formation').onchange = e => {
 // Pause: button, tap on the pitch (phone), P key (desktop), or say "pause" / "resume"
 let shownState = '';
 function togglePause() {
+  if (rp) { skipReplay(); return; }   // a tap during the replay skips it
   const st = mode === 'guest' ? (snap && snap.s) : G.state;
   if (st === 'playing') localWord('pause'); else if (st === 'paused') localWord('resume');
 }
@@ -1113,6 +1118,83 @@ $('joinBtn').onclick = async () => {
   });
 };
 
+// ---------------- goal replay and effects: slow-motion replay, screen shake, ball trail, net flash ----------------
+const HIST = [];            // the last few seconds of what was drawn, for the replay
+let rp = null;              // the replay in progress: { begin, from, to, frames }
+let seenSc = null, shotSeq = -1, shakeAmt = 0, shakeEnd = 0, net = null, trail = [];
+function shakeNow(amt, secs) { shakeAmt = Math.max(shakeAmt, amt); shakeEnd = Math.max(shakeEnd, performance.now() + secs * 1000); }
+function skipReplay() {
+  if (!rp) return; rp = null; HIST.length = 0;
+  if (mode !== 'guest' && G.state === 'goal') G.restartT = Math.min(G.restartT, 0.6);
+  log('game', 'Replay skipped');
+}
+function drawTrail(S) {   // a fading streak behind a fast ball
+  const [x, y] = S.b, last = trail[trail.length - 1];
+  if (last && Math.hypot(x - last[0], y - last[1]) > 120) trail = [];   // ball jumped (kick-off): no streak across the pitch
+  trail.push([x, y]); if (trail.length > 10) trail.shift();
+  for (let i = 1; i < trail.length; i++) {
+    const [ax, ay] = trail[i - 1], [bx, by] = trail[i], sp = Math.hypot(bx - ax, by - ay);
+    if (sp < 5) continue;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (i / trail.length * 0.5).toFixed(2) + ')'; ctx.lineWidth = 2 + i * 0.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  }
+}
+function render(S) {
+  const now = performance.now(), sc = (S && S.sc) || [0, 0];
+  if (!rp && S && Array.isArray(S.p) && S.s === 'playing') { HIST.push({ t: now, S }); while (HIST.length && now - HIST[0].t > 3500) HIST.shift(); }
+  if (seenSc && (sc[0] > seenSc[0] || sc[1] > seenSc[1])) {   // a goal: shake, flash the net, then replay the last 2 seconds at half speed
+    const g = sc[0] > seenSc[0] ? 0 : 1;
+    shakeNow(11, 0.6); net = { t0: now, x: g === 0 ? W - 5 : 5, y: Array.isArray(S.b) ? S.b[1] : H / 2 };
+    if (HIST.length > 30) rp = { begin: now + 1600, from: now - 2000, to: now, frames: HIST.slice() };
+    log('game', 'Goal replay queued');
+  }
+  seenSc = sc.slice();
+  if (S && typeof S.q === 'number' && S.q !== shotSeq) {   // shots shake the screen a little, hard ones more
+    shotSeq = S.q;
+    if (/shoots/.test(S.l || '')) shakeNow(/hard/.test(S.l) ? 7 : 3.5, 0.25);
+  }
+  let show = S, replay = false;
+  if (rp && now >= rp.begin) {
+    const tt = rp.from + (now - rp.begin) * 0.5;
+    if (tt > rp.to || (S && S.s === 'playing')) { rp = null; HIST.length = 0; trail = []; }
+    else {
+      let f = rp.frames[0]; for (const fr of rp.frames) { if (fr.t <= tt) f = fr; else break; }
+      show = Object.assign({}, f.S, { sc: sc, t: S ? S.t : f.S.t }); replay = true;
+    }
+  }
+  ctx.save();
+  if (now < shakeEnd) {
+    const k = shakeAmt * (shakeEnd - now) / 600;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.translate((Math.random() - 0.5) * k, (Math.random() - 0.5) * k);
+  } else shakeAmt = 0;
+  draw(show, replay);
+  ctx.restore();
+  if (net) {   // the net shakes and lights up where the ball went in
+    const a = (now - net.t0) / 900;
+    if (a > 1) net = null;
+    else {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.45 * (1 - a)).toFixed(2) + ')';
+      ctx.fillRect(net.x > W / 2 ? W - 12 : 0, GT, 12, GB - GT);
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - a)).toFixed(2) + ')'; ctx.lineWidth = 3;
+      for (let k = 0; k < 3; k++) { const r = 10 + (a * 70) + k * 18; ctx.beginPath(); ctx.arc(net.x, net.y, r, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  if (replay) {   // broadcast-style replay: letterbox bars, a REPLAY badge and how to skip
+    ctx.save();
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, 34); ctx.fillRect(0, H - 34, W, 34);
+    ctx.fillStyle = (Math.floor(now / 500) % 2) ? '#ef5350' : '#b71c1c'; ctx.beginPath(); ctx.arc(24, 17, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 18px Segoe UI, Arial'; ctx.textAlign = 'left'; ctx.fillText('REPLAY', 38, 24);
+    ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 14px Segoe UI, Arial'; ctx.fillText('SLOW MOTION', 120, 23);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.textAlign = 'right'; ctx.font = '14px Segoe UI, Arial'; ctx.fillText('Tap or say "skip"', W - 16, 23);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'bold 15px Segoe UI, Arial';
+    ctx.fillText('BLUE ' + sc[0] + ' - ' + sc[1] + ' RED', W / 2, H - 12);
+    ctx.restore();
+  }
+}
+
 // ---------------- main loop ----------------
 let last = performance.now(), sendT = 0, loopErr = false;
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
@@ -1121,10 +1203,10 @@ function loop(now) {
   if (now - last > 2000 && !document.hidden && last) log('warn', 'Page stalled for ' + Math.round(now - last) + ' ms');
   const dt = Math.min((now - last) / 1000, 0.05); last = now;
   try {
-  if (mode === 'guest') { draw(snap || makeSnap()); syncPause(snap ? snap.s : ''); }
+  if (mode === 'guest') { render(snap || makeSnap()); syncPause(snap ? snap.s : ''); }
   else {
     if (mode !== 'idle') update(dt);
-    const S = makeSnap(); draw(S); syncPause(S.s);
+    const S = makeSnap(); render(S); syncPause(S.s);
     sendT -= dt;
     if (mode === 'host' && match && sendT <= 0) { sendT = 1 / 20; match.presence({ role: 'host', s: S, h: myHeard }).catch(() => {}); }
   }
