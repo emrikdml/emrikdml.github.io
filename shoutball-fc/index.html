@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shoutball FC">
+<meta name="theme-color" content="#000000">
+<title>Shoutball FC</title>
+<style>
+  body { margin: 0; background: #14261a; color: #eee; font-family: Segoe UI, Arial, sans-serif; display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; }
+  #left { flex: 1 1 560px; max-width: 900px; display: flex; flex-direction: column; gap: 8px; }
+  canvas { background: #2e7d32; border-radius: 8px; display: block; width: 100%; height: auto; }
+  #hud { display: flex; justify-content: space-between; font-size: 20px; font-weight: 600; }
+  #clips { font-size: 13px; background: #0c1810; padding: 8px; border-radius: 6px; } #clipList video { width: 100%; max-width: 420px; display: block; margin: 6px 0; border-radius: 6px; }
+  #diag { font-size: 13px; color: #b7c9bb; } #diag summary { cursor: pointer; padding: 6px 0; }
+  #diag .dhint { margin: 4px 0 8px; } #logOut { max-height: 220px; overflow: auto; background: #0c1810; padding: 8px; border-radius: 6px; white-space: pre-wrap; }
+  #heard { font-size: 16px; color: #ffd54f; min-height: 22px; }
+  #status { font-size: 14px; color: #bbb; }
+  #side { flex: 1 1 240px; max-width: 330px; font-size: 14px; line-height: 1.5; }
+  #side h3 { margin: 12px 0 6px; }
+  code { color: #ffd54f; }
+  button { min-height: 44px; padding: 8px 14px; font-size: 15px; border: 0; border-radius: 6px; cursor: pointer; margin: 2px 4px 2px 0; }
+  .primary { background: #ffd54f; }
+  input[type=text] { padding: 8px; font-size: 16px; width: 120px; }
+  #typed { width: 100%; box-sizing: border-box; }
+  #lobby { background: rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; }
+  #code { font-size: 26px; font-weight: 700; letter-spacing: 3px; color: #ffd54f; }
+  .hide { display: none; }
+  /* full-screen play mode: the pitch fills the screen, a small bar floats on top */
+  #playbar { display: none; }
+  body.play { padding: 0; display: block; height: 100vh; height: 100dvh; overflow: hidden; background: #000; }
+  body.play #side, body.play #hud, body.play #clips, body.play #diag, body.play #status { display: none; }
+  body.play #left { position: fixed; inset: 0; max-width: none; justify-content: center; align-items: center; gap: 0; }
+  body.play canvas { width: auto; height: auto; max-width: 100vw; max-height: 100vh; max-height: 100dvh; border-radius: 0; }
+  body.play #heard { display: none; }
+  body.play #playbar { display: flex; position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); justify-content: flex-end; gap: 8px; padding-right: max(10px, env(safe-area-inset-right)); z-index: 5; pointer-events: none; }
+  body.play #playbar button { pointer-events: auto; opacity: 0.85; min-height: 46px; font-size: 14px; padding: 6px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+  #mic2.on { background: #ef5350; color: #fff; }
+</style>
+</head>
+<body>
+<div id="left">
+  <div id="hud"><span id="score">Blue 0 - 0 Red</span><span id="clock">3:00</span></div>
+  <canvas id="pitch" width="900" height="540"></canvas>
+  <div id="heard">Choose a mode on the right.</div>
+  <div id="status">Mic: off</div>
+  <div id="playbar"><button id="mic2" class="primary">🎤 Start mic</button><button id="pause2">⏸ Pause</button><button id="exitPlay">✕ Exit</button></div>
+  <div id="clips" class="hide"><b>Clips</b> <small>the last 8–16 seconds of play, with score and captions</small><div id="clipList"></div></div>
+  <details id="diag"><summary>Diagnostics log</summary>
+    <p class="dhint">Records mic events, errors, freezes and memory. If something goes wrong, tap Copy log and send it.</p>
+    <button id="logCopy">Copy log</button> <button id="logClear">Clear</button>
+    <pre id="logOut"></pre>
+  </details>
+</div>
+<div id="side">
+  <div id="lobby">
+    <div id="lobbyMain">
+      <button id="soloBtn">Play solo vs CPU</button><br>
+      <button id="hostBtn" class="primary">Create online match</button><br>
+      <span>or join with a code: </span><input type="text" id="joinCode" maxlength="6" placeholder="code"> <button id="joinBtn">Join</button>
+    </div>
+    <div id="lobbyInfo" class="hide"></div>
+  </div>
+  <h3>Your team: <span id="teamLabel">Blue</span></h3>
+  <div id="namesLine"><code>Leo</code> <code>Max</code> <code>Sam</code> <code>Kai</code> <code>Zed</code> pass to that player</div>
+  <div><code>start</code> begin a match (or say <code>play</code> / <code>go</code>)</div>
+  <div><code>pass</code> best teammate &nbsp; <code>shoot</code> shoot (add <code>left</code> <code>right</code> <code>top corner</code> <code>low</code> <code>hard</code>)</div>
+  <div><code>left</code> <code>right</code> <code>middle</code> choose a side &nbsp; <code>through</code> pass into space for a runner</div>
+  <div>Just after a shot or pass, say <code>left</code>, <code>right</code> or <code>curl</code> to bend the ball (aftertouch)</div>
+  <div><code>press</code> chase &nbsp; <code>back</code> defend &nbsp; <code>attack</code> normal</div>
+  <div><code>tackle</code> lunge for the ball</div>
+  <div><code>clip</code> save the last few seconds as a video &nbsp; <code>dribble</code> burst past a defender &nbsp; <code>hold</code> shield the ball</div>
+  <div><code>pause</code> or <code>stop</code> &nbsp; <code>resume</code> &nbsp; <code>end game</code> &nbsp; <code>restart</code> <code>score</code> <code>time</code><br>Tap the pitch or press P to pause and resume. After a goal, play restarts by itself in 2 seconds.</div>
+  <p style="margin:8px 0">Blue attacks right, Red attacks left. Near goal the game slows down so you can say "shoot". Your players never stand still: when the other team has the ball, the nearest one closes in and tackles; when you have it, the others run into open space for their position.</p>
+  <button id="mic" class="primary">Start mic</button><button id="pauseBtn" disabled>Pause</button><button id="endBtn" disabled>End game</button><button id="clipBtn" title="Saves the last 8 to 16 seconds">Clip</button><button id="restartBtn">Restart match</button><button id="fullBtn" class="primary">⛶ Full screen</button>
+  <p style="margin:6px 0"><label>Your formation <select id="formation"></select></label> <span id="formNote"></span></p>
+  <p style="margin:6px 0"><label>CPU level <select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label> <small>(solo games)</small></p>
+  <p style="margin:6px 0"><label>Game speed <select id="speed"><option value="0.45">Slow</option><option value="0.65" selected>Normal</option><option value="1">Fast</option></select></label> <span id="speedNote" class="hide">(set by the host)</span></p>
+  <p style="margin:6px 0">No mic? Type commands here. On a phone, tap here and use the mic key on your keyboard:</p>
+  <input type="text" id="typed" placeholder="e.g. shoot" autocomplete="off" autocapitalize="off" enterkeyhint="go">
+  <p><label><input type="checkbox" id="tts"> Spoken commentary (use headphones)</label></p>
+</div>
+
+<script>
+{
+const W = 900, H = 540, GT = 200, GB = 340, MATCH = 180;
+const $ = id => document.getElementById(id);
+const cv = $('pitch'), ctx = cv.getContext('2d');
+
+// ---------------- diagnostics log (kept in this browser, last 200 lines) ----------------
+const LOGKEY = 'vs-log', ALIVE = 'vs-alive';
+let LOG = []; try { LOG = JSON.parse(localStorage.getItem(LOGKEY) || '[]'); } catch (e) {}
+let logDirty = false;
+function log(kind, msg) {
+  const d = new Date(), ts = d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
+  LOG.push(ts + '  ' + kind.toUpperCase().padEnd(6) + ' ' + String(msg).slice(0, 300)); LOG = LOG.slice(-200); logDirty = true;
+  if ($('diag').open) $('logOut').textContent = LOG.join('\n');
+}
+setInterval(() => { if (!logDirty) return; logDirty = false; try { localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch (e) {} }, 2000);
+try { if (localStorage.getItem(ALIVE)) log('crash', 'Previous session did not close cleanly (page froze, browser crashed or computer was restarted).'); localStorage.setItem(ALIVE, '1'); } catch (e) {}
+addEventListener('pagehide', () => { try { localStorage.removeItem(ALIVE); localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch (e) {} });
+addEventListener('error', e => log('error', (e.message || 'error') + (e.lineno ? ' (line ' + e.lineno + ')' : '')));
+addEventListener('unhandledrejection', e => log('error', 'Promise: ' + ((e.reason && (e.reason.code || e.reason.message)) || e.reason)));
+log('info', 'Page opened. ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140));
+setInterval(() => {   // memory, Chromium only
+  const m = performance.memory; if (!m) return;
+  const mb = Math.round(m.usedJSHeapSize / 1048576);
+  if (mb > 300) log('warn', 'Page memory high: ' + mb + ' MB'); 
+}, 15000);
+$('diag').addEventListener('toggle', () => { if ($('diag').open) $('logOut').textContent = LOG.join('\n'); });
+$('logCopy').onclick = () => navigator.clipboard.writeText(LOG.join('\n')).then(() => log('info', 'Log copied'), () => { $('logOut').textContent = LOG.join('\n'); log('warn', 'Copy blocked: select the text above and copy it'); });
+$('logClear').onclick = () => { LOG = []; logDirty = true; $('logOut').textContent = ''; };
+const TEAM = [
+  { label: 'Blue', names: ['Leo', 'Max', 'Sam', 'Kai', 'Zed'], color: '#1e88e5', gk: '#80deea', dir: 1 },
+  { label: 'Red', names: ['Jack', 'Ben', 'Tom', 'Ray', 'Dan'], color: '#e53935', gk: '#ffab91', dir: -1 },
+];
+const NAMEWORDS = {
+  leo: ['leo', 'leah', 'lio', 'rio', 'leon'], max: ['max', 'mac', 'macs', 'maxx'], sam: ['sam', 'sams', "sam's", 'psalm'],
+  jack: ['jack', 'jak', 'jacques'], ben: ['ben', 'benn', 'bend'], tom: ['tom', 'thom', 'tomb', 'tommy'],
+  kai: ['kai', 'kye', 'ky', 'chai', 'guy'], zed: ['zed', 'zedd', 'zad', 'said', 'zee'], ray: ['ray', 'rae', 'rey'], dan: ['dan', 'dann', 'den'],
+};
+const STARTWORDS = ['start', 'started', 'starts', 'starting', 'begin', 'play', 'go', 'stat', 'star', 'stars', 'startt', 'kick', 'kickoff'];   // "start" begins the match; "kick off" still works
+const WORDS = {
+  shoot: ['shoot', 'shot', 'shoots', 'shooting', 'fire', 'strike', 'chute', 'shute', 'suit', 'suits', 'soot', 'sute', 'shoe', 'shoes', 'shoo', 'shut', 'goal', 'should', 'shoots', 'shooter'], pass: ['pass', 'past', 'passed', 'parse', 'pas', 'bass', 'path', 'paas'],
+  left: ['left'], right: ['right', 'write'], middle: ['middle', 'center', 'centre'],
+  press: ['press', 'pressure'], back: ['back', 'defend', 'defence', 'defense'], attack: ['attack', 'forward'],
+  tackle: ['tackle', 'tackles', 'tackel', 'tackling', 'tackled', 'tickle', 'takle', 'tekel', 'cackle'], dribble: ['dribble', 'dribbles', 'dribbling', 'drible', 'dribbel', 'skill', 'beat'], hold: ['hold', 'shield', 'old', 'hole', 'holds', 'keep'], pause: ['pause', 'stop'], resume: ['resume', 'continue'],
+  through: ['through', 'thru', 'threw', 'throughball', 'through-ball', 'run'],
+  restart: ['restart', 'reset'], end: ['end', 'finish', 'quit'], score: ['score'], time: ['time'],
+};
+
+// ---------------- mode and networking state ----------------
+let mode = 'idle';          // idle | solo | host | guest
+let myTeam = 0, room = null, match = null, guestHere = false, hostHere = false;
+let lastGuestSeq = 0, mySeq = 0, myQueue = [], myHeard = '', oppHeard = '';
+let snap = null, lastLineSeq = -1, lineShownAt = 0;
+
+// ---------------- game (runs in solo and host) ----------------
+// Slots go front to back; slot 0 kicks off. x = distance from own goal line (share of pitch length), y = share of width (team's own left at 0).
+const FORMS = {
+  '2-2-1': { label: '2 defenders, 2 wingers, 1 striker', s: [['ST', .64, .5], ['LW', .50, .16], ['RW', .50, .84], ['LB', .24, .32], ['RB', .24, .68]] },
+  '2-1-1-1': { label: '2 defenders, holding midfielder, attacking midfielder, 1 striker', s: [['ST', .64, .5], ['AM', .50, .72], ['DM', .36, .42], ['LB', .22, .28], ['RB', .22, .72]] },
+  '2-1-2': { label: '2 defenders, 1 midfielder, 2 strikers', s: [['ST', .64, .36], ['ST', .64, .64], ['CM', .44, .5], ['LB', .24, .3], ['RB', .24, .7]] },
+  '1-2-2': { label: '1 defender, 2 midfielders, 2 strikers', s: [['ST', .64, .35], ['ST', .64, .65], ['LM', .44, .22], ['RM', .44, .78], ['CB', .22, .5]] },
+  '3-1-1': { label: '3 defenders, 1 midfielder, 1 striker', s: [['ST', .62, .5], ['CM', .42, .5], ['LB', .24, .2], ['CB', .19, .5], ['RB', .24, .8]] },
+};
+const DEF = { LB: 1, RB: 1, CB: 1, DM: 1 };
+const newStats = () => ({ shots: [0, 0], goals: [0, 0], passes: [0, 0], tackles: [0, 0], poss: [0, 0] });
+const G = { stats: newStats(), form: ['2-2-1', '2-2-1'], state: 'waiting', score: [0, 0], time: MATCH, lane: [0, 0], ment: ['attack', 'attack'], players: [], ball: {}, line: '', lineSeq: 0, slow: false, grace: 0 };
+const pending = [null, null];
+const picked = [null, null];   // a player named while we don't have the ball: the next order goes to him
+
+function mk(team, name, x, y, gk = false) { return { team, name, x, y, hx: x, hy: y, r: 13, gk, lunge: 0 }; }
+function reset(kickTeam) {
+  G.players = [];
+  for (const t of [0, 1]) TEAM[t].names.forEach((n, i) => {   // line up in our own half, in formation
+    const [, sx, sy] = FORMS[G.form[t]].s[i], f = Math.min(sx * W * 0.8, W / 2 - 40);
+    G.players.push(mk(t, n, t === 0 ? f : W - f, (t === 0 ? sy : 1 - sy) * H));
+  });
+  G.players.push(mk(0, 'GK', 22, 270, true), mk(1, 'GK', W - 22, 270, true));
+  const k = G.players[kickTeam === 0 ? 0 : TEAM[0].names.length];
+  k.x = kickTeam === 0 ? 440 : 460; k.y = 270;
+  G.ball = { x: 450, y: 270, vx: 0, vy: 0, owner: k, lastTeam: kickTeam, noPickup: null, noPickupT: 0, passTarget: null };
+  G.lane = [0, 0]; G.ment = ['attack', 'attack'];
+  G.ko = kickTeam; G.koT = 0;   // kick-off: the other team waits outside the centre circle, in its own half
+  for (const p of G.players) if (!p.gk) { [p.x, p.y] = koClamp(p, p.x, p.y); p.hx = p.x; p.hy = p.y; }
+}
+// kick-off keep-out radius: centre circle (60) + player radius + a gap = 88
+function koClamp(p, x, y) {
+  if (G.ko == null || p === G.ball.owner) return [x, y];
+  const d = TEAM[p.team].dir;
+  x = d > 0 ? Math.min(x, W / 2 - 16) : Math.max(x, W / 2 + 16);   // own half
+  if (p.team !== G.ko) {                                          // outside the circle
+    const dx = x - W / 2, dy = y - H / 2, r = Math.hypot(dx, dy) || 1;
+    if (r < 88) { x = W / 2 + dx / r * 88; y = H / 2 + dy / r * 88; }
+  }
+  return [x, y];
+}
+reset(0);
+
+const outfield = t => G.players.filter(p => p.team === t && !p.gk);
+const keeper = t => G.players.find(p => p.team === t && p.gk);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const LEVELS = { easy: { spd: 0.78, think: 1.2, tk: 0.5, shot: 0.35, save: 0.25 }, normal: { spd: 1, think: 0.8, tk: 1, shot: 0.55, save: 0 }, hard: { spd: 1.15, think: 0.5, tk: 1.35, shot: 0.7, save: -0.1 } };
+const lvl = () => LEVELS[($('level') && $('level').value) || 'normal'] || LEVELS.normal;
+const cpuRunsRed = () => mode === 'solo' || (mode === 'host' && !guestHere);
+
+function say(text) { G.line = text; G.lineSeq++; if (/GOAL|Paused|Play on|Kick off|Full time|New match|reset/.test(text)) log('game', text); }
+
+function kick(from, tx, ty, power) {
+  const b = G.ball, d = Math.hypot(tx - from.x, ty - from.y) || 1;
+  b.owner = null; b.lastTeam = from.team; b.x = from.x; b.y = from.y; from.burst = 0; from.holdT = 0;
+  b.vx = (tx - from.x) / d * power; b.vy = (ty - from.y) / d * power;
+  b.noPickup = from; b.noPickupT = 0.5; b.passTarget = null; b.shot = null; b.kickT = clock; b.curl = 0; b.curlT = 0; b.curled = false;
+}
+// Aftertouch: within a second of a kick, "left", "right" or "curl" bends the ball in the air
+const CURLWORDS = ['curl', 'bend', 'swerve', 'curve', 'banana', 'curls', 'girl'];
+function aftertouch(t, w) {
+  const b = G.ball, v = Math.hypot(b.vx, b.vy);
+  if (b.owner || b.lastTeam !== t || clock - (b.kickT || -9) > 1 || v < 150 || b.curlT > 0) return false;
+  let dir = 0;
+  if (w === 'left') dir = -1; else if (w === 'right' || w === 'write') dir = 1;
+  else if (CURLWORDS.includes(w)) {   // no side given: bend it towards the middle of the goal
+    const gx = TEAM[t].dir > 0 ? W : 0, cross = b.vx * (H / 2 - b.y) - b.vy * (gx - b.x);
+    dir = cross >= 0 ? 1 : -1;
+  } else return false;
+  b.curl = dir; b.curlT = 0.7; b.curled = true;
+  say('Bends it ' + (dir < 0 ? 'left' : 'right') + '!');
+  return true;
+}
+const queued = [null, null];   // "pass"/"shoot" said a moment before we win the ball: do it as soon as we have it
+function passTo(t, target) {
+  const c = G.ball.owner;
+  if (!c || c.team !== t || c.gk) { queued[t] = { cmd: 'pass', target, until: clock + 1.5 }; say(TEAM[t].label + ': pass when we win it'); return; }
+  if (!target || c === target) return;
+  kick(c, target.x + 30 * TEAM[t].dir, target.y, 430); G.ball.passTarget = target; G.stats.passes[t]++;
+  say(TEAM[t].label + ': pass to ' + target.name + '!');
+}
+// Through ball: played into the space ahead of our most advanced runner, who runs onto it
+function throughBall(t) {
+  const c = G.ball.owner, d = TEAM[t].dir;
+  if (!c || c.team !== t || c.gk) { queued[t] = { cmd: 'through', until: clock + 1.5 }; say(TEAM[t].label + ': through ball when we win it'); return; }
+  const foes = outfield(1 - t);
+  const runner = outfield(t).filter(p => p !== c && (p.x - c.x) * d > -20)
+    .sort((a, b) => (b.x * d + Math.min(...foes.map(o => dist(o, b))) * 0.5) - (a.x * d + Math.min(...foes.map(o => dist(o, a))) * 0.5))[0];
+  if (!runner) { passTo(t, bestMate(t)); return; }
+  const tx = clampX(runner.x + d * 120), ty = clampY(runner.y + (H / 2 - runner.y) * 0.2);
+  kick(c, tx, ty, Math.min(520, 300 + Math.hypot(tx - c.x, ty - c.y) * 0.6)); G.ball.passTarget = runner; G.stats.passes[t]++;
+  runner.throughT = 1.6;
+  say(c.name + ' plays it through for ' + runner.name + '!');
+}
+function bestMate(t) {
+  const c = G.ball.owner, d = TEAM[t].dir;
+  if (!c || c.team !== t) return null;   // lost the ball while "pass" was waiting for a name
+  const open = p => Math.min(...outfield(1 - t).map(o => dist(o, p)));
+  const lane = p => Math.min(...outfield(1 - t).map(o => segDist(o.x, o.y, c, p.x, p.y)));   // clear passing lane?
+  const score = p => open(p) + p.x * d * 0.5 + Math.min(lane(p), 60) * 2;
+  return outfield(t).filter(p => p !== c).sort((a, b) => score(b) - score(a))[0];
+}
+// Shot words after "shoot": left / right (the shooter's own left and right), top / high / corner, ground / low, hard.
+const SHOTWORDS = { left: ['left'], right: ['right', 'write'], top: ['top', 'high', 'upper', 'up', 'corner', 'corners', 'roof'], low: ['ground', 'low', 'bottom', 'down', 'grounded'], hard: ['hard', 'power', 'powerful', 'strong', 'blast', 'laces'] };
+const shotWord = w => Object.keys(SHOTWORDS).find(k => SHOTWORDS[k].includes(w));
+function shoot(t, mods = {}) {
+  const c = G.ball.owner;
+  if (!c || c.team !== t || c.gk) { queued[t] = { cmd: 'shoot', mods, until: clock + 1.5 }; say(TEAM[t].label + ': shoot when we win it'); return; }
+  const d = TEAM[t].dir, goalX = d > 0 ? W + 10 : -10, gk = keeper(1 - t);
+  const leftY = d > 0 ? GT + 18 : GB - 18, rightY = d > 0 ? GB - 18 : GT + 18;   // facing the goal: Blue's left is the top of the screen
+  let aim = mods.left ? leftY : mods.right ? rightY : (gk.y > 270 ? GT + 25 : GB - 25);
+  if (!mods.left && !mods.right && !mods.top && !mods.low) aim = gk.y > 270 ? GT + 25 : GB - 25;
+  const height = mods.top ? 'high' : mods.low ? 'low' : 'mid';
+  const far = Math.abs(goalX - c.x) / W;
+  let spread = (40 + far * 260) * (mods.hard ? 1.4 : 1) * (height === 'high' ? 1.15 : height === 'low' ? 0.85 : 1);
+  G.stats.shots[t]++;
+  kick(c, goalX, aim + (Math.random() - 0.5) * spread, mods.hard ? 800 : height === 'low' ? 600 : 640);
+  G.ball.shot = { h: height, hard: !!mods.hard };
+  const how = [mods.hard && 'hard', height === 'high' && (mods.left || mods.right ? 'top' : 'high'), height === 'low' && 'low', mods.left && 'left', mods.right && 'right', height === 'high' && (mods.left || mods.right) && 'corner'].filter(Boolean).join(' ');
+  say(c.name + ' shoots' + (how ? ' ' + how : '') + '!');
+}
+
+function command(t, cmd, arg) {
+  if (cmd === 'kickoff') {
+    if (G.state === 'goal') { reset(G.koNext ?? 0); G.state = 'playing'; G.grace = 1.5; say('Kick off!'); }
+    else if (G.state === 'waiting') { G.stats = newStats(); G.state = 'playing'; G.grace = 1.5; say('Kick off!'); }
+    else if (G.state === 'over') { G.score = [0, 0]; G.stats = newStats(); G.time = MATCH; reset(0); G.state = 'playing'; G.grace = 1.5; say('New match. Kick off!'); }
+    return;
+  }
+  if (cmd === 'restart') { G.score = [0, 0]; G.stats = newStats(); G.time = MATCH; reset(0); G.state = 'playing'; G.grace = 1.5; say('New match. Kick off!'); return; }   // restart kicks off a new match at once
+  if (cmd === 'end') {
+    if (G.state === 'playing' || G.state === 'paused' || G.state === 'goal') { G.state = 'over'; say('Match ended by ' + TEAM[t].label + '. Blue ' + G.score[0] + ', Red ' + G.score[1] + '. Say start for a new match.'); }
+    return;
+  }
+  if (cmd === 'pause' && G.state === 'playing') { G.state = 'paused'; say('Paused by ' + TEAM[t].label); return; }
+  if (cmd === 'resume' && G.state === 'paused') { G.state = 'playing'; say('Play on'); return; }
+  if (cmd === 'score') { say('Blue ' + G.score[0] + ', Red ' + G.score[1]); return; }
+  if (cmd === 'time') { say(Math.floor(G.time / 60) + ' minutes ' + Math.floor(G.time % 60) + ' seconds left'); return; }
+  if (G.state !== 'playing') return;
+  const L = TEAM[t].label;
+  switch (cmd) {
+    case 'name': {
+      const who = outfield(t).find(p => p.name.toLowerCase() === arg), c = G.ball.owner;
+      if (c && c.team === t) { if (c !== who) passTo(t, who); else picked[t] = null; }   // "Sam pass to Zed": Sam has it, so the ball goes to Zed
+      else { picked[t] = { p: who, until: clock + 2.5 }; }                                 // "Zed tackle", "Zed back": orders for Zed
+      break;
+    }
+    case 'pass': passTo(t, bestMate(t)); break;
+    case 'through': throughBall(t); break;
+    case 'shoot': shoot(t, arg || {}); break;
+    case 'left': G.lane[t] = -1; say(L + ': down the left'); break;
+    case 'right': G.lane[t] = 1; say(L + ': down the right'); break;
+    case 'middle': G.lane[t] = 0; say(L + ': through the middle'); break;
+    case 'press': {
+      const sel = picked[t] && picked[t].until > clock ? picked[t].p : null; picked[t] = null;
+      if (sel) { sel.chaseT = 3; say(sel.name + ', press!'); } else { G.ment[t] = 'press'; say(L + ': press!'); }
+      break;
+    }
+    case 'back': {
+      const sel = picked[t] && picked[t].until > clock ? picked[t].p : null; picked[t] = null;
+      if (sel) { sel.backT = 4; sel.chaseT = 0; say(sel.name + ', get back!'); } else { G.ment[t] = 'back'; say(L + ': get back!'); }
+      break;
+    }
+    case 'attack': G.ment[t] = 'attack'; say(L + ': attack!'); break;
+    case 'dribble': case 'hold': {
+      const c = G.ball.owner;
+      if (!c || c.team !== t || c.gk) { say(L + ' don\'t have the ball'); break; }
+      if (cmd === 'dribble') { c.burst = 0.8; c.holdT = 0; say(c.name + ' takes him on!'); }
+      else { c.holdT = 3; c.burst = 0; say(c.name + ' holds it up'); }
+      break;
+    }
+    case 'tackle': {
+      const sel = picked[t] && picked[t].until > clock ? picked[t].p : null; picked[t] = null;
+      const p = sel || outfield(t).sort((a, b) => dist(a, G.ball) - dist(b, G.ball))[0];
+      if (dist(p, G.ball) > 60) { p.chaseT = 2.5; say(p.name + ', go and win it!'); }   // too far to lunge: run at the ball first, then go in
+      else { p.lunge = 0.6; p.tried = false; p.auto = false; say(p.name + ' goes in!'); }
+      break;
+    }
+  }
+}
+
+// One heard word for team t. "pass" waits briefly so "pass Max" goes to Max.
+const shotWait = [null, null];
+function word(t, w) {
+  if (shotWait[t]) {   // collecting "shoot top right corner" etc.
+    const k = shotWord(w);
+    if (k) { shotWait[t].mods[k] = true; clearTimeout(shotWait[t].timer); shotWait[t].timer = setTimeout(() => fireShot(t), 180); return true; }
+    if (['to', 'the', 'at', 'in', 'into', 'it', 'a'].includes(w)) return true;
+    clearTimeout(shotWait[t].timer); fireShot(t);
+  }
+  if (G.state === 'playing' && aftertouch(t, w)) return true;
+  const mine = TEAM[t].names.map(n => n.toLowerCase());
+  for (const [n, list] of Object.entries(NAMEWORDS)) if (mine.includes(n) && list.includes(w)) {
+    if (pending[t]) { clearTimeout(pending[t]); pending[t] = null; }
+    command(t, 'name', n); return true;
+  }
+  if (STARTWORDS.includes(w)) { command(t, 'kickoff'); return true; }
+  for (const [cmd, list] of Object.entries(WORDS)) if (list.includes(w)) {
+    if (cmd === 'shoot' && G.state === 'playing' && G.ball.owner && G.ball.owner.team === t) {   // wait a moment for "left", "top corner", "hard"...
+      shotWait[t] = { mods: {}, timer: setTimeout(() => fireShot(t), 120) }; return true;
+    }
+    if (cmd === 'pass') pending[t] = setTimeout(() => { pending[t] = null; command(t, 'pass'); }, 150);
+    else command(t, cmd);
+    return true;
+  }
+  return false;
+}
+
+// ---------------- simulation ----------------
+function moveTo(p, tx, ty, speed, dt) {
+  const d = Math.hypot(tx - p.x, ty - p.y); if (d < 2) return;
+  const s = Math.min(speed * dt, d); p.x += (tx - p.x) / d * s; p.y += (ty - p.y) / d * s;
+}
+const clampX = x => Math.max(90, Math.min(W - 90, x));
+
+// ---------------- formations and off-ball AI (shared by both teams) ----------------
+let clock = 0;
+const clampY = y => Math.max(40, Math.min(H - 40, y));
+const slotOf = p => FORMS[G.form[p.team]].s[outfield(p.team).indexOf(p)] || ['CM', .45, .5];
+// Where a player's position is right now: his slot, moved up when we have the ball, back when we don't, and drawn a little towards the ball.
+function roleSpot(p, phase) {
+  const t = p.team, d = TEAM[t].dir, [role, sx, sy] = slotOf(p), b = G.ball;
+  const ballF = d > 0 ? b.x : W - b.x;                    // ball distance from our goal line
+  let f = sx * W + (ballF - W / 2) * 0.3;
+  if (phase === 'att') f += DEF[role] ? 0.07 * W : 0.12 * W;
+  else f -= (role === 'LW' || role === 'RW' || role === 'AM') ? 0.14 * W : 0.06 * W;   // wide and attacking players drop into midfield
+  if (G.ment[t] === 'back' && cpuRunsTeam(t) === false) f -= 0.15 * W;
+  f = Math.max(0.08 * W, Math.min((DEF[role] ? 0.62 : 0.9) * W, f));
+  let y = (d > 0 ? sy : 1 - sy) * H + (b.y - H / 2) * 0.2;
+  if (phase === 'att' && !DEF[role]) y += G.lane[t] * d * 60;
+  return [d > 0 ? f : W - f, clampY(y)];
+}
+const cpuRunsTeam = t => t === 1 && cpuRunsRed();
+// The most open point near (ax, ay): far from opponents, not on top of a teammate.
+// Distance from point (px, py) to the segment a-b: is an opponent standing in the passing lane?
+function segDist(px, py, a, bx, by) {
+  const vx = bx - a.x, vy = by - a.y, L = vx * vx + vy * vy || 1;
+  const k = Math.max(0, Math.min(1, ((px - a.x) * vx + (py - a.y) * vy) / L));
+  return Math.hypot(px - (a.x + vx * k), py - (a.y + vy * k));
+}
+// The best place to wait for a pass near (ax, ay): away from opponents, well away from teammates and the man on the ball, with a clear passing lane.
+function freeSpot(p, ax, ay, t, c) {
+  let best = [ax, ay], bs = -1e9;
+  const others = outfield(t).filter(m => m !== p), foes = outfield(1 - t);
+  for (let i = 0; i < 14; i++) {
+    const x = clampX(ax + (Math.random() - 0.5) * 160), y = clampY(ay + (Math.random() - 0.5) * 160);
+    const foe = Math.min(...foes.map(o => Math.hypot(o.x - x, o.y - y)));
+    const mate = Math.min(...others.map(m => Math.hypot((m.tx ?? m.x) - x, (m.ty ?? m.y) - y)), ...others.map(m => Math.hypot(m.x - x, m.y - y)));
+    let s = Math.min(foe, 150) + Math.min(mate, 150) - Math.hypot(x - ax, y - ay) * 0.4;
+    if (c) {
+      const fromBall = Math.hypot(x - c.x, y - c.y);
+      if (fromBall < 120) s -= (120 - fromBall) * 2;            // not on top of the man on the ball
+      if (fromBall > 330) s -= (fromBall - 330);                // but close enough to pass to
+      const lane = Math.min(...foes.map(o => segDist(o.x, o.y, c, x, y)));
+      if (lane < 45) s -= (45 - lane) * 3;                      // nobody in the passing lane
+    }
+    if (s > bs) { bs = s; best = [x, y]; }
+  }
+  return best;
+}
+function teamAI(t, c, dt, human) {
+  const d = TEAM[t].dir, lane = human ? G.lane[t] : 0, ment = human ? G.ment[t] : 'attack';
+  const squad = outfield(t), b = G.ball;
+  const carrier = c && c.team !== t ? c : null;   // they have the ball
+  const byBall = [...squad].sort((x, y) => dist(x, b) - dist(y, b));
+  const keeperBall = !!(carrier && carrier.gk);   // their keeper has it: everyone drops back into shape
+  const pressers = new Set(keeperBall ? [] : byBall.slice(0, ment === 'press' ? 2 : 1));
+  // when they have the ball: defenders and midfielders pick up the nearest free attacker in their area; the striker stays up
+  // when they carry it towards our goal, one more player (defenders first) steps out to block the way and tackle
+  let blocker = null;
+  if (carrier && !carrier.gk && (d > 0 ? carrier.x : W - carrier.x) < 0.7 * W) {
+    const gx = d > 0 ? 0 : W, bx = carrier.x + (gx - carrier.x) * 0.2, by = carrier.y + (H / 2 - carrier.y) * 0.2;
+    blocker = squad.filter(q => !pressers.has(q) && slotOf(q)[0] !== 'ST')
+      .sort((x, y) => (Math.hypot(x.x - bx, x.y - by) - (DEF[slotOf(x)[0]] ? 40 : 0)) - (Math.hypot(y.x - bx, y.y - by) - (DEF[slotOf(y)[0]] ? 40 : 0)))[0] || null;
+  }
+  const marks = new Map();
+  if (carrier && !keeperBall) {
+    const free = outfield(1 - t).filter(o => o !== c);
+    for (const p of squad.filter(q => !pressers.has(q) && q !== blocker && slotOf(q)[0] !== 'ST').sort((x, y) => (DEF[slotOf(y)[0]] ? 1 : 0) - (DEF[slotOf(x)[0]] ? 1 : 0))) {
+      const home = roleSpot(p, 'def');
+      free.sort((x, y) => Math.hypot(x.x - home[0], x.y - home[1]) - Math.hypot(y.x - home[0], y.y - home[1]));
+      if (free.length && Math.hypot(free[0].x - home[0], free[0].y - home[1]) < 220) marks.set(p, free.shift());
+    }
+  }
+  squad.forEach(p => {
+    if (p.ph == null) p.ph = Math.random() * 6.28;
+    p.think = (p.think || 0) - dt; p.tackleCd = Math.max(0, (p.tackleCd || 0) - dt); p.safeT = Math.max(0, (p.safeT || 0) - dt);
+    if (!(c && c.team === t) && !(b.passTarget && b.passTarget.team === t)) { p.tx = p.ty = null; p.waiting = false; }
+    let tx, ty, speed = 105, jog = true, spread = true;
+    if (G.ko != null && G.ko !== t && squad.indexOf(p) === 0 && !(p.lunge > 0)) {   // their kick-off: our striker waits at the circle, facing their kicker
+      const k = G.ball.owner || G.ball; tx = W / 2 - d * 90; ty = clampY(k.y); speed = 90; jog = false; spread = false;
+    }
+    else if ((G.grace > 0 && c && c.team !== t) || keeperBall) { [tx, ty] = roleSpot(p, 'def'); }   // hold shape at the other team's kick-off
+    else if (p.lunge > 0) { p.lunge -= dt; speed = 240; tx = b.x; ty = b.y; jog = false; spread = false; }
+    else if (p === c) {            // on the ball
+      const near = outfield(1 - t).sort((x, y) => dist(x, p) - dist(y, p))[0];
+      jog = false; spread = false;
+      if (p.burst > 0) {           // dribble: burst forward, veering away from the nearest defender
+        p.burst -= dt; speed = 165;
+        tx = p.x + d * 120; ty = clampY(p.y + (near && Math.abs(near.y - p.y) < 60 ? (p.y < near.y ? -70 : 70) : 0));
+        if (p.burst <= 0 && Math.random() < 0.2) { kick(p, p.x + d * 70, p.y, 170); say('Heavy touch from ' + p.name + '!'); return; }
+      } else if (p.holdT > 0) {    // hold: stand firm, edging away from the nearest defender
+        p.holdT -= dt; speed = 35;
+        tx = near ? p.x - (near.x - p.x) * 0.4 : p.x; ty = near ? clampY(p.y - (near.y - p.y) * 0.4) : p.y;
+      } else {
+        const toGoal = d > 0 ? W - p.x : p.x;
+        const blocked = outfield(1 - t).some(o => (o.x - p.x) * d > 0 && (o.x - p.x) * d < 170 && Math.abs(o.y - p.y) < 80);
+        if (!blocked) {            // open space ahead: run at goal, cutting in towards the middle as he gets close
+          speed = 150; tx = d > 0 ? W - 40 : 40;
+          ty = clampY(toGoal < 320 ? 270 + (p.y - 270) * 0.5 : 270 + lane * d * 170);
+        } else {                   // defender in front: carry it, weaving a little
+          tx = d > 0 ? W - 40 : 40; ty = clampY(270 + lane * d * 170 + Math.sin(clock * 2 + p.ph) * 50); speed = human ? 85 : 80;
+        }
+      }
+    }
+    else if (c && c.team === t) {  // we have it: get open around our own position, never on top of a teammate
+      if (p.think <= 0 || p.tx == null) {   // pick a spot, then wait there for the ball
+        p.think = 1.2 + Math.random() * 0.6;
+        const [ax, ay] = roleSpot(p, 'att');
+        [p.tx, p.ty] = freeSpot(p, ax, ay, t, c);
+      }
+      tx = p.tx; ty = p.ty; speed = 120; spread = false; p.waiting = Math.hypot(p.x - tx, p.y - ty) < 20;
+    }
+    else if (p.backT > 0) { p.backT -= dt; [tx, ty] = roleSpot(p, 'def'); speed = 125; }   // ordered back
+    else if (p.chaseT > 0 && !(c && c.team === t)) {                                      // ordered to win the ball
+      p.chaseT -= dt; tx = b.x; ty = b.y; speed = 135; jog = false; spread = false;
+      if (c && c.team !== t && !c.gk && dist(p, c) < 40 && G.ko == null) { p.lunge = 0.5; p.tried = false; p.auto = false; p.chaseT = 0; }
+    }
+    else if (!c && b.passTarget && b.passTarget.team === t && p === b.passTarget) {   // a pass is coming: meet it on its path, don't run at it
+      const v = Math.hypot(b.vx, b.vy);
+      if (v > 60) {
+        const k = Math.max(0, ((p.x - b.x) * b.vx + (p.y - b.y) * b.vy) / (v * v));
+        tx = b.x + b.vx * k; ty = b.y + b.vy * k; speed = 90;
+      } else { tx = b.x; ty = b.y; speed = 140; }
+      if (p.throughT > 0) { p.throughT -= dt; tx = b.x + b.vx * 0.35; ty = b.y + b.vy * 0.35; speed = 165; }   // through ball: sprint onto it
+      jog = false; spread = false;
+    }
+    else if (!c && b.passTarget && b.passTarget.team === t && Math.hypot(b.vx, b.vy) > 60) { [tx, ty] = p.tx != null ? [p.tx, p.ty] : roleSpot(p, 'att'); }   // a teammate's pass: leave it to him
+    else if (!c && p === byBall[0]) { tx = b.x; ty = b.y; speed = human ? 165 : 125; jog = false; spread = false; }   // loose ball: nearest goes for it
+    else if (carrier && pressers.has(p)) {                                                             // they have it: nearest closes down and tackles
+      tx = carrier.x; ty = carrier.y; speed = ment === 'press' ? 130 : 125; jog = false; spread = false;
+      if (human && p === byBall[0]) { tx = carrier.x - d * 16; speed = ment === 'press' ? 180 : 170; }   // your nearest man sprints at the carrier at once, faster than he can run, and goes goal-side of him
+      if (G.ko == null && !carrier.gk && dist(p, carrier) < (human ? 40 : 34) && p.tackleCd <= 0) { p.lunge = 0.45; p.tried = false; p.auto = true; p.tackleCd = 1.4; }
+    }
+    else if (carrier && p === blocker) {   // stand in the carrier's path, between him and our goal
+      const gx = d > 0 ? 0 : W, v = Math.hypot(gx - carrier.x, H / 2 - carrier.y) || 1;
+      tx = carrier.x + (gx - carrier.x) / v * 80; ty = carrier.y + (H / 2 - carrier.y) / v * 80; speed = 130; jog = false; spread = false;
+    }
+    else if (carrier && marks.has(p) && ment !== 'back') {   // mark a man, goal-side
+      const o = marks.get(p); tx = clampX(o.x - d * 45); ty = clampY(o.y + (b.y - o.y) * 0.25); speed = 112;
+    }
+    else { [tx, ty] = roleSpot(p, c && c.team === t ? 'att' : 'def'); speed = 110; }   // back to position
+    if (spread) for (const m of squad) {   // keep apart from teammates
+      if (m === p) continue;
+      const dd = Math.hypot(tx - m.x, ty - m.y) || 1;
+      if (dd < 65) { tx += (tx - m.x) / dd * (65 - dd); ty += (ty - m.y) / dd * (65 - dd); }
+    }
+    if (carrier && p === blocker && G.ko == null && !carrier.gk && !(p.lunge > 0) && p.tackleCd <= 0 && dist(p, carrier) < 30) { p.lunge = 0.45; p.tried = false; p.auto = true; p.tackleCd = 1.4; }   // anyone close goes in
+    if (jog) { const a = p.waiting && c && c.team === t ? 5 : 14; tx += Math.sin(clock * 1.7 + p.ph) * a; ty += Math.cos(clock * 1.3 + p.ph * 2) * a; }   // keep moving; only a small shuffle while waiting for a pass  // never stand still
+    [tx, ty] = koClamp(p, clampX(tx), clampY(ty));
+    if (!human) speed *= lvl().spd;   // CPU level
+    moveTo(p, tx, ty, speed, dt);
+    [p.x, p.y] = koClamp(p, p.x, p.y);
+  });
+}
+function humanTeam(t, c, dt) { teamAI(t, c, dt, true); }
+
+function fireShot(t) { const sw = shotWait[t]; shotWait[t] = null; if (sw) command(t, 'shoot', sw.mods); }
+let cpuThink = 0;
+function cpuTeam(t, c, dt) {
+  const d = TEAM[t].dir;
+  teamAI(t, c, dt, false);
+  cpuThink -= dt;
+  if (c && c.team === t && !c.gk && cpuThink <= 0) {
+    cpuThink = lvl().think;
+    const toGoal = d > 0 ? W - c.x : c.x;
+    const press = Math.min(...outfield(1 - t).map(o => dist(o, c)));
+    if (toGoal < 240 && Math.random() < lvl().shot) { const r = Math.random(); shoot(t, r < 0.3 ? { top: true, [Math.random() < 0.5 ? 'left' : 'right']: true } : r < 0.5 ? { low: true } : r < 0.6 ? { hard: true } : {}); }
+    else if (press < 55 && Math.random() < 0.35) { c.burst = 0.8; }
+    else if (Math.random() < 0.25) { const m = bestMate(t); if (m) { kick(c, m.x, m.y, 400); G.ball.passTarget = m; G.stats.passes[t]++; } }
+  }
+}
+
+function goal(t) {   // the game freezes where the goal went in for a short celebration, then lines up and kicks off
+  G.score[t]++; G.state = 'goal'; G.stats.goals[t]++;
+  say('GOAL for ' + TEAM[t].label + '! ' + G.score[0] + ' - ' + G.score[1]);
+  G.koNext = 1 - t; G.restartT = 6;   // celebration, then a slow-motion replay (skippable), then kick-off
+}
+
+function update(dt) {
+  if (G.state === 'goal') {   // after a goal, kick off again by itself
+    G.restartT -= dt;
+    if (G.restartT <= 0) { reset(G.koNext ?? 0); G.state = 'playing'; G.grace = 1.5; say('Kick off!'); }
+    return;
+  }
+  if (G.state !== 'playing') return;
+  G.time -= dt;
+  if (G.time <= 0) { G.time = 0; G.state = 'over'; say('Full time! Blue ' + G.score[0] + ', Red ' + G.score[1] + '. Say start for a new match.'); return; }
+  const b = G.ball, c = b.owner;
+  G.slow = !!(c && !c.gk && (TEAM[c.team].dir > 0 ? c.x > W - 260 : c.x < 260) && !(c.team === 1 && cpuRunsRed()));
+  const sdt = (G.slow ? dt * 0.4 : dt) * Number($('speed').value);
+  G.grace -= sdt; clock += sdt;
+  if (G.ko != null) {   // kick-off ends when the ball is played or leaves the circle
+    G.koT += sdt;
+    const o = G.ball.owner;
+    if (!o || o.team !== G.ko || Math.hypot(G.ball.x - W / 2, G.ball.y - H / 2) > 60 || G.koT > 4) G.ko = null;
+  }
+
+  humanTeam(0, c, sdt);
+  if (cpuRunsRed()) cpuTeam(1, c, sdt); else humanTeam(1, c, sdt);
+
+  // nobody stands on top of anybody: push overlapping players apart (a player going in for a tackle may reach the man on the ball)
+  const field = G.players.filter(p => !p.gk);
+  for (let i = 0; i < field.length; i++) for (let j = i + 1; j < field.length; j++) {
+    const a = field[i], e = field[j];
+    if ((a === G.ball.owner && e.lunge > 0) || (e === G.ball.owner && a.lunge > 0)) continue;
+    const dx = e.x - a.x, dy = e.y - a.y, dd = Math.hypot(dx, dy) || 1, min = a.team === e.team ? 40 : 26;
+    if (dd < min) { const k = (min - dd) / 2; a.x -= dx / dd * k; a.y -= dy / dd * k; e.x += dx / dd * k; e.y += dy / dd * k; }
+  }
+
+  // a carrier who gets this close shoots before running into the keeper or the post
+  const oc = G.ball.owner;
+  if (oc && !oc.gk && G.ko == null && (TEAM[oc.team].dir > 0 ? W - oc.x : oc.x) < 115) shoot(oc.team);
+
+  for (const k of [keeper(0), keeper(1)]) {
+    moveTo(k, k.hx, Math.max(GT + 10, Math.min(GB - 10, b.y)), 75, sdt);
+    if (b.owner === k) {
+      k.hold = (k.hold || 0) + sdt;
+      // like FIFA: the keeper waits until his team is in position (at least 1.5 s, at most 5 s), then rolls it to the best open player
+      const ready = outfield(k.team).every(p => p.waiting);
+      if ((k.hold > 1.5 && ready) || k.hold > 5) {
+        k.hold = 0;
+        const foes = outfield(1 - k.team), open = p => Math.min(...foes.map(o => dist(o, p)));
+        const lane = p => Math.min(...foes.map(o => segDist(o.x, o.y, k, p.x, p.y)));
+        const m = outfield(k.team).sort((a, c) => (open(c) + Math.min(lane(c), 60) * 2 - dist(c, k) * 0.3) - (open(a) + Math.min(lane(a), 60) * 2 - dist(a, k) * 0.3))[0];
+        kick(k, m.x, m.y, 330 + Math.min(dist(m, k), 400) * 0.5); b.passTarget = m;
+      }
+    }
+  }
+
+  if (b.owner) { b.x = b.owner.x + 14 * TEAM[b.owner.team].dir; b.y = b.owner.y; }
+  else {
+    if (b.curlT > 0) {   // aftertouch: turn the ball's path a little every frame
+      b.curlT -= sdt; const a = b.curl * 1.5 * sdt, ca = Math.cos(a), sa = Math.sin(a);
+      [b.vx, b.vy] = [b.vx * ca - b.vy * sa, b.vx * sa + b.vy * ca];
+    }
+    b.x += b.vx * sdt; b.y += b.vy * sdt;
+    b.vx *= Math.pow(0.55, sdt); b.vy *= Math.pow(0.55, sdt);
+    if (b.y < 8 || b.y > H - 8) { b.vy *= -1; b.y = Math.max(8, Math.min(H - 8, b.y)); }
+    if (b.x > W - 4) {
+      if (b.y > GT && b.y < GB) return goal(0);
+      say('Wide! Goal kick to Red.'); b.vx = b.vy = 0; b.owner = keeper(1);
+    }
+    if (b.x < 4) {
+      if (b.y > GT && b.y < GB) return goal(1);
+      say('Wide! Goal kick to Blue.'); b.vx = b.vy = 0; b.owner = keeper(0);
+    }
+  }
+  if (b.noPickupT > 0) b.noPickupT -= sdt;
+  G.stats.poss[(b.owner ? b.owner.team : b.lastTeam) || 0] += sdt;
+  for (const t of [0, 1]) {   // run an order that was said just before we won the ball
+    const q = queued[t]; if (!q) continue;
+    if (q.until < clock) { queued[t] = null; continue; }
+    if (b.owner && b.owner.team === t && !b.owner.gk) {
+      queued[t] = null;
+      if (q.cmd === 'shoot') shoot(t, q.mods); else if (q.cmd === 'through') throughBall(t); else passTo(t, q.target && q.target !== b.owner ? q.target : bestMate(t));
+    }
+  }
+
+  for (const p of G.players) {
+    if (p === b.owner || (b.noPickupT > 0 && p === b.noPickup)) continue;
+    if (dist(p, b) < (p.gk ? p.r + 9 : p.r + 6)) {
+      const fast = Math.hypot(b.vx, b.vy) > 380;
+      if (!b.owner && fast && !p.gk && (p.team !== b.lastTeam || b.shot)) continue;   // a fast shot goes past outfield players (teammates too); only keepers stop it
+      if (!b.owner && p.gk && b.lastTeam !== p.team && b.shot && fast) {   // a shot reaches the keeper: high corners are hardest, low ones easiest
+        const post = Math.abs(b.y - H / 2) > 40, h = b.shot.h;
+        const chance = (h === 'high' ? (post ? 0.35 : 0.75) : h === 'low' ? (post ? 0.6 : 0.85) : (post ? 0.5 : 0.8)) - (b.shot.hard ? 0.1 : 0) - (b.curled ? 0.12 : 0) + (p.team === 0 && cpuRunsRed() ? lvl().save : 0);   // CPU level: how hard the CPU's shots are to save
+        if (Math.random() > chance) { b.noPickup = p; b.noPickupT = 0.5; say(['Past the keeper!', 'He can\'t reach it!', 'Beats the keeper!'][Math.floor(Math.random() * 3)]); continue; }
+      }
+      if (!b.owner) {
+        if (p.gk && b.lastTeam !== p.team) say(TEAM[p.team].label + ' keeper saves!');
+        else if (b.lastTeam !== p.team) say(p.name + ' wins it!');
+        b.owner = p; b.passTarget = null; b.shot = null; p.safeT = 0.6;
+      } else if (p.team !== b.owner.team && !p.gk && !b.owner.gk && !(b.owner.safeT > 0) && p.lunge > 0 && !p.tried) {
+        // one try per tackle (not a dice roll every frame), and only when he actually goes in
+        p.tried = true;
+        const guard = b.owner.burst > 0 ? 0.4 : b.owner.holdT > 0 ? 0.6 : 1;   // dribbling and holding are harder to tackle
+        if (Math.random() < (p.auto ? 0.35 : 0.7) * guard * (p.team === 1 && cpuRunsRed() ? lvl().tk : 1)) {
+          const lost = b.owner; lost.burst = 0; lost.holdT = 0; b.owner = p; p.lunge = 0; p.safeT = 1; b.noPickup = lost; b.noPickupT = 0.6;
+          lost.tackleCd = 1.5; G.stats.tackles[p.team]++;
+          say(p.name + ' wins the ball from ' + lost.name + '!');
+        } else { p.lunge = 0; p.tackleCd = 1.8; }   // missed: he needs a moment before he can go in again
+      }
+    }
+  }
+}
+
+// ---------------- snapshot: what the host shares and everyone draws ----------------
+function makeSnap() {
+  return {
+    s: G.state, fm: G.form.slice(), sc: G.score.slice(), t: Math.ceil(G.time), ln: G.lane.slice(), m: G.ment.slice(), sl: G.slow ? 1 : 0, rt: Math.max(0, Math.ceil(G.restartT || 0)), st: G.state === 'over' ? G.stats : undefined,
+    p: G.players.map(p => [Math.round(p.x), Math.round(p.y)]), b: [Math.round(G.ball.x), Math.round(G.ball.y)], bh: G.ball.shot && G.ball.shot.h === 'high' && !G.ball.owner ? 1 : 0,
+    o: G.ball.owner ? G.players.indexOf(G.ball.owner) : -1, l: G.line.slice(0, 120), q: G.lineSeq,
+  };
+}
+const ORDER = [...TEAM[0].names.map(n => [0, n]), ...TEAM[1].names.map(n => [1, n]), [0, 'GK'], [1, 'GK']];
+
+// ---------------- look: a mown pitch, players that run and face where they go, a real-looking ball ----------------
+let pitchImg = null;
+function makePitch() {   // drawn once, then copied every frame
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#2f8a3a' : '#2a7d34'; g.fillRect(i * W / 12, 0, W / 12 + 1, H); }   // mowing stripes
+  const vg = g.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, W * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.22)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 2;
+  g.strokeRect(4, 4, W - 8, H - 8);
+  g.beginPath(); g.moveTo(W / 2, 4); g.lineTo(W / 2, H - 4); g.stroke();
+  g.beginPath(); g.arc(W / 2, H / 2, 60, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(W / 2, H / 2, 3, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  g.strokeRect(4, 150, 110, 240); g.strokeRect(W - 114, 150, 110, 240);
+  g.strokeRect(4, 205, 40, 130); g.strokeRect(W - 44, 205, 40, 130);
+  for (const [x, d] of [[114, 1], [W - 114, -1]]) { g.beginPath(); g.arc(x - d * 30, H / 2, 45, d > 0 ? -1.1 : Math.PI - 1.1, d > 0 ? 1.1 : Math.PI + 1.1); g.stroke(); }
+  for (const x of [0, W - 6]) {   // goals: white posts and a net
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x === 0 ? 0 : W - 10, GT, 10, GB - GT);
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
+    for (let y = GT; y <= GB; y += 8) { g.beginPath(); g.moveTo(x === 0 ? 0 : W - 10, y); g.lineTo(x === 0 ? 10 : W, y); g.stroke(); }
+    g.fillStyle = '#fff'; g.fillRect(x, GT - 3, 6, 6); g.fillRect(x, GB - 3, 6, 6); g.fillRect(x, GT, 6, GB - GT);
+  }
+  pitchImg = c;
+}
+const SKIN = ['#f1c27d', '#c68642', '#8d5524', '#e0ac69', '#ffdbac', '#a0522d'], HAIR = ['#2b1d0e', '#4a2c17', '#111', '#6b4423', '#c9a15b', '#222'];
+const VIS = { prev: [], ang: [], ph: [], spd: [], bPrev: null, bSpin: 0 };
+// Retro arcade players: pixel sprites seen from above and slightly behind, with shirt, shorts, socks and running legs.
+const SHORTS = ['#ffffff', '#1b1b1b'], PX = 2.4;
+function drawPlayer(i, x, y, team, gk, own) {
+  const p = VIS.prev[i] || [x, y], dx = x - p[0], dy = y - p[1], mv = Math.hypot(dx, dy);
+  VIS.prev[i] = [x, y];
+  const spd = VIS.spd[i] = (VIS.spd[i] || 0) * 0.8 + mv * 0.2;
+  if (mv > 0.3) VIS.ang[i] = Math.abs(dy) > Math.abs(dx) * 1.3 ? (dy < 0 ? 'up' : 'down') : (dx < 0 ? 'left' : 'right');
+  else if (VIS.ang[i] == null) VIS.ang[i] = team === 0 ? 'right' : 'left';
+  VIS.ph[i] = (VIS.ph[i] || 0) + spd * 0.3;
+  const face = VIS.ang[i], run = spd > 0.25, step = run ? (Math.sin(VIS.ph[i]) > 0 ? 1 : -1) : 0;
+  const kit = gk ? TEAM[team].gk : TEAM[team].color, shorts = gk ? '#333' : SHORTS[team], skin = SKIN[i % SKIN.length], hair = HAIR[(i * 3) % HAIR.length];
+  const X = Math.round(x), Y = Math.round(y) - 13, f = face === 'left' ? -1 : 1;   // feet stand on the player's spot, level with the ball
+  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(X + (f > 0 ? a : -a - w) * PX), Math.round(Y + b * PX), Math.ceil(w * PX), Math.ceil(h * PX)); };
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(X - 9, Y + 6 * PX, 18, 5);   // shadow
+  if (own) { ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(X, Y + 6 * PX + 2, 13, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
+  // legs and boots, alternating while running
+  R(-3, 2 + (step > 0 ? -1 : 0), 2, 3, skin); R(1, 2 + (step < 0 ? -1 : 0), 2, 3, skin);
+  R(-3, 4 + (step > 0 ? -1 : 0), 2, 1, kit); R(1, 4 + (step < 0 ? -1 : 0), 2, 1, kit);   // socks
+  R(-3, 5 + (step > 0 ? -1 : 0), 2, 1, '#111'); R(1, 5 + (step < 0 ? -1 : 0), 2, 1, '#111');   // boots
+  R(-4, 0, 8, 2, shorts);
+  R(-4, -6, 8, 6, kit);   // shirt
+  R(-5, -5 + (run ? step : 0) * 0.5, 1, 4, skin); R(4, -5 - (run ? step : 0) * 0.5, 1, 4, skin);   // arms swing
+  if (gk) { R(-5, -1, 1, 1, '#f5f5f5'); R(4, -1, 1, 1, '#f5f5f5'); }   // keeper gloves
+  R(-3, -10, 6, 4, skin);   // head
+  if (face === 'up') R(-3, -11, 6, 4, hair);   // back of the head
+  else {
+    R(-3, -11, 6, 2, hair);
+    if (face === 'down') { R(-2, -8, 1, 1, '#111'); R(1, -8, 1, 1, '#111'); }
+    else { R(-3, -10, 1, 2, hair); R(1, -9, 1, 1, '#111'); }   // side view: hair at the back, one eye
+  }
+  if (face === 'up' && !gk) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = 'bold 9px Segoe UI, Arial'; ctx.textAlign = 'center'; ctx.fillText(String((i % 5) + 7), X, Y - 1.5 * PX); }   // shirt number on the back
+}
+function drawBall(S) {
+  const [x, y] = S.b, hi = S.bh, r = hi ? 9 : 7, p = VIS.bPrev || [x, y], dx = x - p[0], dy = y - p[1];
+  VIS.bPrev = [x, y]; VIS.bSpin += Math.hypot(dx, dy) / r;
+  ctx.beginPath(); ctx.ellipse(x + (hi ? 6 : 2), y + (hi ? 10 : 3), r, r * 0.6, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();   // shadow, further away when high
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx) || 0);
+  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.2, 0, 0, r); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfd6dc');
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.clip();
+  const off = (VIS.bSpin % (Math.PI * 2)) / (Math.PI * 2) * r * 2;   // black patches roll across as it travels
+  ctx.fillStyle = '#1d1d1d';
+  for (const [px, py] of [[0, 0], [r, -r * 0.9], [r, r * 0.9], [-r, -r * 0.9], [-r, r * 0.9], [2 * r, 0], [-2 * r, 0]]) {
+    const cx = ((px + off + 3 * r) % (4 * r)) - 2 * r, cy = py;
+    ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.5708; ctx.lineTo(cx + Math.cos(a) * r * 0.38, cy + Math.sin(a) * r * 0.38); } ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.restore();
+}
+
+// ---------------- big emoji reactions: your goal, their goal, and the final whistle (seen from your own team) ----------------
+const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+let fx = null, fxPrevSc = null, fxPrevS = null;   // fx = { kind, t0, bits }
+function fxWatch(S) {
+  const sc = S.sc || [0, 0];
+  if (fxPrevSc && (sc[0] < fxPrevSc[0] || sc[1] < fxPrevSc[1])) fxPrevSc = null;   // new match: scores went back to 0
+  if (fxPrevSc) {
+    for (const k of [0, 1]) if (sc[k] > fxPrevSc[k]) startFx(k === myTeam ? 'goal' : 'conceded');
+  }
+  if (S.s === 'over' && fxPrevS && fxPrevS !== 'over') {
+    const me = sc[myTeam], them = sc[1 - myTeam];
+    startFx(me > them ? 'win' : me < them ? 'lose' : 'draw');
+  }
+  if (S.s === 'playing' && fx && (fx.kind === 'win' || fx.kind === 'lose' || fx.kind === 'draw')) fx = null;   // new match started
+  fxPrevSc = sc.slice(); fxPrevS = S.s;
+}
+function startFx(kind) {
+  const happy = kind === 'goal' || kind === 'win';
+  const pool = kind === 'goal' ? ['🎉', '⚽', '🔥', '⭐'] : kind === 'win' ? ['🎉', '🏆', '⭐', '🎊'] : [];
+  const bits = happy ? Array.from({ length: kind === 'win' ? 26 : 10 }, () => ({ e: pool[Math.floor(Math.random() * pool.length)], a: Math.random() * Math.PI * 2, v: 220 + Math.random() * 260, s: 26 + Math.random() * 18 })) : [];
+  fx = { kind, t0: performance.now(), bits };
+}
+function drawFx() {
+  if (!fx) return;
+  const age = (performance.now() - fx.t0) / 1000, end = fx.kind === 'win' || fx.kind === 'lose' || fx.kind === 'draw';
+  if (!end && age > 1.8) { fx = null; return; }
+  const big = { goal: '🥳', conceded: '😢', win: '🏆', lose: '😭', draw: '🤝' }[fx.kind];
+  const text = { goal: 'GOOOAL!', conceded: 'Oh no...', win: 'YOU WIN!', lose: 'YOU LOSE', draw: 'DRAW' }[fx.kind];
+  const pop = Math.min(1, age / 0.25), scale = pop < 1 ? 0.3 + pop * 0.9 : 1.2 - Math.min(0.2, (age - 0.25) * 0.8);   // pops in, settles
+  const fade = end ? 1 : Math.min(1, (1.8 - age) / 0.35);
+  const sad = fx.kind === 'conceded' || fx.kind === 'lose';
+  const cx = W / 2 + (sad ? Math.sin(age * 18) * 6 * Math.max(0, 1 - age) : 0);    // a little sad shake
+  const cy = H / 2 - 145 + (!sad ? -Math.abs(Math.sin(age * 6)) * 12 : 0);          // a happy bounce
+  ctx.save(); ctx.globalAlpha = fade; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const b of fx.bits) {   // confetti burst
+    const tt = end ? age : Math.min(age, 1.8);   // at full time the confetti falls away
+    ctx.font = b.s + 'px ' + EMOJI_FONT;
+    ctx.fillText(b.e, W / 2 + Math.cos(b.a) * b.v * tt, H / 2 - 145 + Math.sin(b.a) * b.v * tt + 140 * tt * tt);
+  }
+  ctx.font = Math.round((end ? 130 : 90) * scale) + 'px ' + EMOJI_FONT;
+  ctx.fillText(big, cx, cy);
+  ctx.font = 'bold ' + Math.round(40 * Math.min(1, scale)) + 'px Segoe UI, Arial';
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.strokeText(text, W / 2, H / 2 - 60);
+  ctx.fillStyle = sad ? '#90caf9' : '#ffd54f'; ctx.fillText(text, W / 2, H / 2 - 60);
+  ctx.restore();
+}
+
+function draw(S, replay) {
+  if (!pitchImg) makePitch();
+  ctx.drawImage(pitchImg, 0, 0);   // the grass is painted on the canvas, so recorded clips are green, not black
+  if (!S || !S.p) return;
+  if (!replay) fxWatch(S);
+  const order = S.p.map((xy, i) => i).filter(i => Array.isArray(S.p[i])).sort((a, b) => S.p[a][1] - S.p[b][1]);   // back to front
+  for (const i of order) {
+    const xy = S.p[i], [team, name] = ORDER[i], gk = name === 'GK';
+    drawPlayer(i, xy[0], xy[1], team, gk, i === S.o);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Segoe UI, Arial'; ctx.textAlign = 'center';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.strokeText(name, xy[0], xy[1] - 44); ctx.fillText(name, xy[0], xy[1] - 44);
+  }
+  if (Array.isArray(S.b)) { drawTrail(S); drawBall(S); }
+
+  // speech bubbles: what each player last said (the funny part on stream)
+  const bubbles = [[0, myTeam === 0 ? myHeard : oppHeard], [1, myTeam === 1 ? myHeard : oppHeard]];
+  if (mode === 'solo') bubbles[1][1] = '';
+  ctx.font = 'bold 15px Segoe UI, Arial';
+  for (const [t, txt] of bubbles) {
+    if (!txt) continue;
+    const s = '"' + String(txt).slice(-40) + '"', w = ctx.measureText(s).width + 20, x = t === 0 ? 14 : W - 14 - w;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x, 14, w, 30);
+    ctx.fillStyle = TEAM[t].gk; ctx.textAlign = 'left'; ctx.fillText(s, x + 10, 35);
+  }
+
+  ctx.textAlign = 'left'; ctx.font = '13px Segoe UI, Arial'; ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  const lanes = ['left', 'middle', 'right'];
+  ctx.fillText('Blue ' + ((S.fm || [])[0] || '') + ': ' + (S.m || [])[0] + ', ' + lanes[((S.ln || [])[0] || 0) + 1], 14, H - 14);
+  ctx.textAlign = 'right'; ctx.fillText('Red ' + ((S.fm || [])[1] || '') + ': ' + (S.m || [])[1] + ', ' + lanes[((S.ln || [])[1] || 0) + 1], W - 14, H - 14);
+  if (S.sl && S.s === 'playing' && !replay) { ctx.font = 'bold 34px Segoe UI, Arial'; ctx.fillStyle = '#ffd54f'; ctx.textAlign = 'center'; ctx.fillText('SHOOT?', W / 2, 80); }
+  if (S.s !== 'playing') {
+    const msg = { waiting: 'Say "start"', paused: 'Paused - tap or say "resume"', goal: (S.rt || 1) <= 1 ? 'Kick off…' : '', over: 'Match over - say "start" for a new one' }[S.s] || '';
+    const txt = mode === 'guest' && !hostHere ? 'Waiting for the host...' : msg;
+    if (txt) {
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, H / 2 - 40, W, 80);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 28px Segoe UI, Arial'; ctx.textAlign = 'center';
+      ctx.fillText(txt, W / 2, H / 2 + 10);
+    }
+  }
+  drawFx();
+  if (S.s === 'over' && S.st) {   // full-time numbers, so a screenshot or clip tells the whole story
+    const st = S.st, tp = (st.poss[0] + st.poss[1]) || 1, pc = Math.round(st.poss[0] / tp * 100);
+    const rows = [['Possession', pc + '%', (100 - pc) + '%'], ['Shots', st.shots[0], st.shots[1]], ['Passes', st.passes[0], st.passes[1]], ['Tackles won', st.tackles[0], st.tackles[1]]];
+    const top = H / 2 + 52;
+    ctx.fillStyle = 'rgba(10,25,14,0.97)'; ctx.fillRect(W / 2 - 170, top, 340, 26 + rows.length * 22);
+    ctx.font = 'bold 14px Segoe UI, Arial'; ctx.textAlign = 'center';
+    ctx.fillStyle = TEAM[0].gk; ctx.fillText('BLUE', W / 2 - 110, top + 18); ctx.fillStyle = TEAM[1].gk; ctx.fillText('RED', W / 2 + 110, top + 18);
+    rows.forEach(([k, a, c], i) => {
+      const y = top + 40 + i * 22; ctx.fillStyle = '#fff';
+      ctx.fillText(String(a), W / 2 - 110, y); ctx.fillText(String(c), W / 2 + 110, y);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = '13px Segoe UI, Arial'; ctx.fillText(k, W / 2, y); ctx.font = 'bold 14px Segoe UI, Arial';
+    });
+  }
+  const sc = S.sc || [0, 0], tt = Math.max(0, S.t || 0);
+  // scoreboard and commentary drawn on the pitch too, so a clip carries them
+  ctx.font = 'bold 15px Segoe UI, Arial'; ctx.textAlign = 'center';
+  const sb = 'BLUE ' + sc[0] + ' - ' + sc[1] + ' RED   ' + Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0');
+  const sw = ctx.measureText(sb).width + 24; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(W / 2 - sw / 2, 8, sw, 26); ctx.fillStyle = '#fff'; ctx.fillText(sb, W / 2, 27);
+  if (!replay && S.l && performance.now() - lineShownAt < 3500) {
+    ctx.font = 'bold 17px Segoe UI, Arial'; const lw = Math.min(W - 40, ctx.measureText(S.l).width + 28);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(W / 2 - lw / 2, H - 62, lw, 30); ctx.fillStyle = '#ffd54f'; ctx.fillText(String(S.l).slice(0, 70), W / 2, H - 41);
+  }
+  ctx.font = 'bold 13px Segoe UI, Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.5)';   // brand on every frame, so every clip carries it
+  ctx.strokeText('SHOUTBALL FC', W / 2, H - 12); ctx.fillStyle = '#ffd54f'; ctx.fillText('SHOUTBALL FC', W / 2, H - 12);
+  $('score').textContent = 'Blue ' + sc[0] + ' - ' + sc[1] + ' Red';
+  const t = Math.max(0, S.t || 0);
+  $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  if (!replay && typeof S.q === 'number' && S.q !== lastLineSeq) {
+    lastLineSeq = S.q; lineShownAt = performance.now(); $('heard').textContent = String(S.l || '');
+    if ($('tts').checked && S.l && 'speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(S.l)); u.rate = 1.15; speechSynthesis.speak(u); }
+  }
+}
+
+// ---------------- clips: two recorders, started 8 s apart and restarted every 16 s, so the last 8-16 s are always on tape ----------------
+let downloads = null; try { if (window.claude && claude.use) claude.use('downloads').then(d => { downloads = d; }).catch(() => {}); } catch (e) {}
+const CLIP_TYPE = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+const clipOK = !!(CLIP_TYPE && cv.captureStream);
+const recs = [];
+function startRec(r) {
+  try {
+    r.chunks = []; r.t0 = performance.now();
+    r.mr = new MediaRecorder(r.stream, { mimeType: CLIP_TYPE, videoBitsPerSecond: 2500000 });
+    r.mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+    r.mr.onstop = () => { const want = r.want; r.want = null; if (want) want(new Blob(r.chunks, { type: CLIP_TYPE.split(';')[0] })); if (recs.includes(r)) startRec(r); };
+    r.mr.start(1000);
+  } catch (e) { log('error', 'Clip recorder: ' + (e && e.message)); }
+}
+if (clipOK) {
+  const stream = cv.captureStream(30);
+  for (let i = 0; i < 2; i++) { const r = { stream }; recs.push(r); setTimeout(() => startRec(r), i * 8000); }
+  setInterval(() => { for (const r of recs) if (r.mr && r.mr.state === 'recording' && !r.want && performance.now() - r.t0 > 16000) r.mr.stop(); }, 500);
+} else { $('clipBtn').disabled = true; $('clipBtn').title = 'Clips need Chrome or Edge on a computer'; }
+let clipN = 0;
+function makeClip() {
+  if (!clipOK) { say('Clips need Chrome or Edge on a computer'); return; }
+  const r = recs.filter(x => x.mr && x.mr.state === 'recording').sort((a, b) => a.t0 - b.t0)[0];   // the one that has recorded longest
+  if (!r || performance.now() - r.t0 < 3000) { say('Nothing to clip yet'); return; }
+  r.want = blob => {
+    const n = ++clipN, ext = CLIP_TYPE.includes('mp4') ? 'mp4' : 'webm', url = URL.createObjectURL(blob);
+    const box = document.createElement('div'), v = document.createElement('video'), b = document.createElement('button');
+    v.src = url; v.controls = true; v.muted = true; v.playsInline = true;
+    b.textContent = 'Save clip ' + n; b.onclick = () => {
+      if (!downloads) { $('status').textContent = 'Saving files isn\'t available here. Right-click the video and choose Save video as.'; return; }
+      downloads.save({ filename: 'voice-soccer-clip-' + n + '.' + ext, data: blob }).then(() => log('info', 'Clip ' + n + ' saved'), e => { const c = e && e.code; if (c !== 'declined') $('status').textContent = 'Could not save the clip (' + c + ').'; });
+    };
+    box.append(v, b); $('clipList').prepend(box); while ($('clipList').children.length > 3) $('clipList').lastChild.remove();
+    $('clips').classList.remove('hide'); log('info', 'Clip ' + n + ' made (' + Math.round(blob.size / 1024) + ' KB)');
+  };
+  r.mr.stop(); say('Clipped! Tap Save clip under the pitch.');
+}
+$('clipBtn').onclick = makeClip;
+const CLIPWORDS = ['clip', 'clips', 'clipped', 'clipper', 'klip', 'flip'];
+
+// ---------------- local input: voice words go to the game or to the host ----------------
+function localWord(w) {
+  if (rp && ['skip', 'skipped', 'next', 'okay', 'ok'].includes(w)) { skipReplay(); return true; }
+  if (CLIPWORDS.includes(w)) { makeClip(); return true; }   // a clip is made on this screen, never sent to the host
+  if (mode === 'idle') return false;
+  if (mode === 'guest') {
+    const known = STARTWORDS.includes(w) || !!shotWord(w) || Object.values(WORDS).some(l => l.includes(w)) ||
+      ['jack', 'ben', 'tom', 'ray', 'dan'].some(n => NAMEWORDS[n].includes(w));
+    if (!known) return false;
+    myQueue.push([++mySeq, w]); myQueue = myQueue.slice(-6);
+    if (match) match.presence({ role: 'guest', c: myQueue, h: myHeard.slice(-60), f: myForm }).catch(() => {});
+    return true;
+  }
+  return word(myTeam, w);
+}
+function setHeard(text) {
+  myHeard = text.trim().slice(-60);
+  if (myHeard) $('status').textContent = 'Mic: listening | heard: "' + myHeard + '"';
+  if (match && mode === 'guest') match.presence({ role: 'guest', c: myQueue, h: myHeard, f: myForm }).catch(() => {});
+}
+
+let dict = null, uttDone = 0, donePrefix = '';
+function processText(text, final) {
+  const words = text.toLowerCase().replace(/[^a-z' ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (text.trim()) setHeard(text);
+  if (words.slice(0, uttDone).join(' ') !== donePrefix) uttDone = 0;
+  for (let k = uttDone; k < words.length; k++) if (localWord(words[k])) uttDone = k + 1;
+  donePrefix = words.slice(0, uttDone).join(' ');
+  if (final && words.length) {   // keep what was heard, and which words were not commands, for tuning to accents
+    const isCmd = w => CLIPWORDS.includes(w) || STARTWORDS.includes(w) || w === 'off' || !!shotWord(w) || Object.values(WORDS).some(l => l.includes(w)) || Object.values(NAMEWORDS).some(l => l.includes(w));
+    const miss = [...new Set(words.filter(w => !isCmd(w)))];
+    log('heard', '"' + words.join(' ') + '"' + (miss.length ? '  not commands: ' + miss.join(', ') : ''));
+  }
+  if (final) { uttDone = 0; donePrefix = ''; }
+}
+
+let roomApi = null;
+try {
+  if (window.claude && claude.use) {
+    claude.use('dictation').then(d => {
+      dict = d; if (!d) return;
+      d.onPartial(({ text }) => processText(text, false));
+      d.onFinal(({ text }) => processText(text, true));
+      d.onState(({ state, reason }) => {
+        const on = state === 'listening'; if (on) clearTimeout(micWait); log('mic', 'Dictation ' + state + (reason ? ' (' + reason + ')' : ''));
+        $('mic').textContent = on ? 'Mic on' : 'Start mic';
+        if (!on) $('status').textContent = 'Mic: off' + (reason ? ' (' + reason + ') - press Start mic again' : '');
+      });
+    }).catch(() => {});
+    claude.use('room').then(r => { roomApi = r; if (!r) offline('Online play is not available in this view.'); }).catch(() => offline('Online play is not available in this view.'));
+  } else offline('Online play only works inside Claude.');
+} catch (e) { offline('Online play only works inside Claude.'); }
+function offline(msg) { $('hostBtn').disabled = true; $('joinBtn').disabled = true; $('lobbyInfo').classList.remove('hide'); $('lobbyInfo').textContent = msg; }
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+let micWait = 0, recFails = 0, recStartT = 0;
+function micStarting() {
+  $('status').textContent = 'Mic: starting… allow the microphone if your browser or Claude asks.';
+  clearTimeout(micWait);
+  micWait = setTimeout(() => { if ($('mic').textContent !== 'Mic on' && rec) { try { rec.onend = null; rec.abort(); } catch (e) {} rec = null; log('mic', 'Browser speech gave no answer in 8 s (the page may not be allowed to use the mic here)'); } if ($('mic').textContent !== 'Mic on') log('warn', 'Mic not on after 8 s: no answer from the permission prompt'); if ($('mic').textContent !== 'Mic on') $('status').textContent = 'Mic did not start. Check for a permission prompt, or type commands below.'; }, 8000);
+}
+$('mic').onclick = () => {
+  log('mic', 'Start mic clicked. Claude dictation: ' + (dict ? 'yes' : 'no') + ', browser speech: ' + (SR ? 'yes' : 'no'));
+  if (mode === 'idle') $('soloBtn').onclick();   // nothing to play yet: start a solo match so commands do something
+  if (dict) {
+    micStarting();
+    dict.start().catch(err => { clearTimeout(micWait); const c = (err && err.code) || err; log('mic', 'Dictation start refused: ' + c); $('status').textContent = c === 'not_granted' ? 'Mic permission declined. Type commands instead.' : 'Mic did not start (' + c + '). Try again, or type commands.'; });
+    return;
+  }
+  const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && !matchMedia('(pointer:fine)').matches);
+  if (!SR) { log('mic', 'No speech recognition here (phone: ' + phone + ')'); $('status').textContent = phone ? 'Voice isn\'t available inside this app. Open this page in Safari (Share, then Open in Safari) and tap Start mic there. Or tap the command box and use the mic key on your keyboard.' : 'This browser has no speech recognition. Try Chrome or Edge, or type commands below.'; $('typed').focus(); return; }
+  if (rec && $('mic').textContent === 'Mic on') { log('mic', 'Already listening'); $('status').textContent = 'Mic: already listening. Say a command.'; return; }
+  if (rec) { try { rec.onend = null; rec.abort(); } catch (e) {} rec = null; log('mic', 'Earlier mic start never answered: reset and trying again'); }
+  micStarting(); recFails = 0;
+  rec = new SR(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 4;
+  rec.onstart = () => { recStartT = performance.now(); clearTimeout(micWait); log('mic', 'Browser speech listening'); $('mic').textContent = 'Mic on'; $('status').textContent = 'Mic: listening. Say "start".'; };
+  rec.onresult = e => {
+    recFails = 0;
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      let txt = r[0].transcript;
+      if (!hasCmd(txt)) for (let a = 1; a < r.length; a++) if (hasCmd(r[a].transcript)) { txt = r[a].transcript; break; }   // the best guess missed a command, but another guess has one
+      processText(txt, r.isFinal);
+    }
+  };
+  rec.onerror = e => {
+    log('mic', 'Browser speech error: ' + e.error);
+    $('status').textContent = 'Mic error: ' + e.error + '. Type commands below instead.';
+    if (['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].includes(e.error)) { rec = null; $('mic').textContent = 'Start mic'; }
+  };
+  // restart after the browser ends a session, with a pause so a failing mic can't spin and freeze the page
+  rec.onend = () => {
+    if (!rec) return;
+    log('mic', 'Browser speech ended, restart ' + (recFails + 1) + ' of 5');
+    if (performance.now() - recStartT > 1500) recFails = 0;   // only quick back-to-back failures count; normal silence timeouts just restart
+    if (++recFails > 5) { rec = null; $('mic').textContent = 'Start mic'; $('status').textContent = 'Mic keeps stopping. Press Start mic again, or type commands.'; return; }
+    setTimeout(() => { if (rec) try { rec.start(); } catch (e) {} }, recFails > 1 ? 300 : 0);   // restart at once so no words are lost
+  };
+  rec.onaudiostart = () => log('mic', 'Audio started');
+  try { rec.start(); log('mic', 'Browser speech start() called'); } catch (e) { rec = null; clearTimeout(micWait); log('mic', 'start() threw: ' + (e && (e.name + ' ' + e.message))); $('status').textContent = 'Mic not allowed here (' + (e && e.name) + '). Type commands below.'; }
+};
+function hasCmd(text) {
+  return text.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).some(w => w && (CLIPWORDS.includes(w) || STARTWORDS.includes(w) || CURLWORDS.includes(w) || !!shotWord(w) || Object.values(WORDS).some(l => l.includes(w)) || Object.values(NAMEWORDS).some(l => l.includes(w))));
+}
+// ---------------- full-screen play mode ----------------
+function enterPlay() {
+  if (mode === 'idle') $('soloBtn').onclick();
+  document.body.classList.add('play'); scrollTo(0, 0);
+  const el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
+  let real = false;
+  if (rf && document.fullscreenEnabled !== false) try { const pr = rf.call(el, { navigationUI: 'hide' }); real = true; if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+  try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+  const iphone = /iPhone|iPod/i.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (iphone && !standalone) say('Turn sideways. More room: tap aA, then Hide Toolbar');
+  log('info', 'Full screen on (' + (real ? 'browser full screen' : 'page fills the screen') + ')');
+}
+function exitPlay() {
+  document.body.classList.remove('play');
+  const ef = document.exitFullscreen || document.webkitExitFullscreen;
+  if ((document.fullscreenElement || document.webkitFullscreenElement) && ef) try { const pr = ef.call(document); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+}
+$('fullBtn').onclick = enterPlay;
+$('exitPlay').onclick = exitPlay;
+$('mic2').onclick = () => $('mic').onclick();   // same click, so the mic permission prompt still works
+$('pause2').onclick = () => togglePause();
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement)) document.body.classList.remove('play'); }));
+setInterval(() => {   // keep the floating bar in step with the main buttons
+  const on = $('mic').textContent === 'Mic on';
+  $('mic2').textContent = on ? '🎤 Listening' : '🎤 Start mic'; $('mic2').classList.toggle('on', on);
+  $('pause2').textContent = $('pauseBtn').textContent === 'Resume' ? '▶ Resume' : '⏸ Pause'; $('pause2').disabled = $('pauseBtn').disabled;
+}, 250);
+// Command box. Words act as soon as they are complete, so a phone keyboard's mic button works as voice control.
+let typedIdle = 0;
+function typedFinish(el) { if (el.value.trim()) processText(el.value, true); el.value = ''; }
+$('typed').addEventListener('input', e => {
+  if (mode === 'idle') $('soloBtn').onclick();
+  const el = e.target, v = el.value;
+  const chunk = !e.data || e.data.length > 1 || e.inputType === 'insertReplacementText';
+  processText(/\s$/.test(v) || chunk ? v : v.replace(/\S+$/, ''), false);
+  clearTimeout(typedIdle); typedIdle = setTimeout(() => typedFinish(el), 1500);
+});
+$('typed').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); clearTimeout(typedIdle); if (mode === 'idle') $('soloBtn').onclick(); typedFinish(e.target);
+});
+$('restartBtn').onclick = () => { if (mode === 'idle') $('soloBtn').onclick(); localWord('restart'); };
+
+// Formation picker: 5 outfield players plus a keeper. Pick before kick-off; a change mid-match applies at once.
+let myForm = '2-2-1';
+$('formation').innerHTML = Object.entries(FORMS).map(([k, f]) => '<option value="' + k + '">' + k + ': ' + f.label + (k === '2-2-1' ? ' (default)' : '') + '</option>').join('');
+function setForm(t, f) {
+  G.form[t] = f;
+  if (G.state === 'waiting' || G.state === 'over') reset(t === 0 ? 0 : G.ko ?? 0);   // line up again before kick-off
+  log('game', TEAM[t].label + ' formation ' + f);
+}
+$('formation').onchange = e => {
+  myForm = e.target.value;
+  if (mode === 'guest') { if (match) match.presence({ role: 'guest', c: myQueue, h: myHeard, f: myForm }).catch(() => {}); }
+  else setForm(myTeam, myForm);
+  showNames();
+};
+
+// Pause: button, tap on the pitch (phone), P key (desktop), or say "pause" / "resume"
+let shownState = '';
+function togglePause() {
+  if (rp) { skipReplay(); return; }   // a tap during the replay skips it
+  const st = mode === 'guest' ? (snap && snap.s) : G.state;
+  if (st === 'playing') localWord('pause'); else if (st === 'paused') localWord('resume');
+}
+$('pauseBtn').onclick = togglePause;
+$('endBtn').onclick = () => localWord('end');
+$('pitch').addEventListener('click', togglePause);
+document.addEventListener('keydown', e => { if ((e.key === 'p' || e.key === 'P') && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') togglePause(); });
+function syncPause(st) {
+  if (st === shownState) return; shownState = st;
+  const b = $('pauseBtn'); b.disabled = st !== 'playing' && st !== 'paused';
+  b.textContent = st === 'paused' ? 'Resume' : 'Pause';
+  $('endBtn').disabled = !['playing', 'paused', 'goal'].includes(st);
+}
+
+// ---------------- lobby ----------------
+function setTeam(t) {
+  myTeam = t; $('teamLabel').textContent = TEAM[t].label; $('teamLabel').style.color = TEAM[t].color;
+  if (mode !== 'guest') setForm(t, myForm);
+  showNames();
+}
+function showNames() {   // names with their position in the chosen formation
+  const sl = FORMS[myForm].s;
+  $('namesLine').innerHTML = TEAM[myTeam].names.map((n, i) => '<code>' + n + '</code> <small>' + sl[i][0] + '</small>').join(' &nbsp;') + '<br>say a name to pass to him; without the ball, a name then <code>tackle</code>, <code>press</code> or <code>back</code> gives him that order';
+}
+function info(text) { $('lobbyInfo').classList.remove('hide'); $('lobbyInfo').textContent = text; }
+
+$('soloBtn').onclick = () => {
+  mode = 'solo'; setTeam(0); $('lobbyMain').classList.add('hide');
+  info('Solo match vs CPU. Click Start mic, then say "start".');
+};
+
+$('hostBtn').onclick = async () => {
+  if (!roomApi) return;
+  const code = Math.random().toString(36).slice(2, 6);
+  try { match = await roomApi.join('vs-' + code); } catch (e) { info('Could not create a match (' + ((e && e.code) || e) + ').'); return; }
+  mode = 'host'; setTeam(0); $('lobbyMain').classList.add('hide');
+  $('lobbyInfo').classList.remove('hide');
+  $('lobbyInfo').innerHTML = 'Match code: <div id="code"></div><div id="opp">Waiting for your friend to join... The CPU plays Red until they do.</div>';
+  $('code').textContent = code;
+  match.onPeers(ch => {
+    const g = ch.peers.find(p => !p.isMe && p.presence && p.presence.role === 'guest');
+    const was = guestHere; guestHere = !!g;
+    if (guestHere !== was) { $('opp').textContent = guestHere ? 'Your friend is here and plays Red. Say "start"!' : 'Your friend left. The CPU plays Red.'; say(guestHere ? 'Red player joined!' : 'Red player left'); }
+    if (!g) return;
+    oppHeard = typeof g.presence.h === 'string' ? g.presence.h.slice(-60) : '';
+    if (FORMS[g.presence.f] && G.form[1] !== g.presence.f) setForm(1, g.presence.f);
+    const q = Array.isArray(g.presence.c) ? g.presence.c : [];
+    for (const it of q) {
+      if (!Array.isArray(it) || typeof it[0] !== 'number' || typeof it[1] !== 'string') continue;
+      if (it[0] > lastGuestSeq) { lastGuestSeq = it[0]; word(1, it[1].toLowerCase().slice(0, 20)); }
+    }
+  });
+};
+
+$('joinBtn').onclick = async () => {
+  if (!roomApi) return;
+  const code = $('joinCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!code) { info('Type the code your friend sees.'); return; }
+  try { match = await roomApi.join('vs-' + code); } catch (e) { info('Could not join (' + ((e && e.code) || e) + ').'); return; }
+  mode = 'guest'; setTeam(1); $('lobbyMain').classList.add('hide');
+  $('speed').disabled = true; $('speedNote').classList.remove('hide'); $('level').disabled = true;
+  info('Joined match ' + code + '. You play Red. Click Start mic, then say "start".');
+  match.presence({ role: 'guest', c: [], h: '', f: myForm }).catch(() => {});
+  match.onPeers(ch => {
+    const h = ch.peers.find(p => !p.isMe && p.presence && p.presence.role === 'host');
+    hostHere = !!h;
+    if (h && h.presence.s && typeof h.presence.s === 'object') { snap = h.presence.s; oppHeard = typeof h.presence.h === 'string' ? h.presence.h.slice(-60) : ''; }
+  });
+};
+
+// ---------------- goal replay and effects: slow-motion replay, screen shake, ball trail, net flash ----------------
+const HIST = [];            // the last few seconds of what was drawn, for the replay
+let rp = null;              // the replay in progress: { begin, from, to, frames }
+let seenSc = null, shotSeq = -1, shakeAmt = 0, shakeEnd = 0, net = null, trail = [];
+function shakeNow(amt, secs) { shakeAmt = Math.max(shakeAmt, amt); shakeEnd = Math.max(shakeEnd, performance.now() + secs * 1000); }
+function skipReplay() {
+  if (!rp) return; rp = null; HIST.length = 0;
+  if (mode !== 'guest' && G.state === 'goal') G.restartT = Math.min(G.restartT, 0.6);
+  log('game', 'Replay skipped');
+}
+function drawTrail(S) {   // a fading streak behind a fast ball
+  const [x, y] = S.b, last = trail[trail.length - 1];
+  if (last && Math.hypot(x - last[0], y - last[1]) > 120) trail = [];   // ball jumped (kick-off): no streak across the pitch
+  trail.push([x, y]); if (trail.length > 10) trail.shift();
+  for (let i = 1; i < trail.length; i++) {
+    const [ax, ay] = trail[i - 1], [bx, by] = trail[i], sp = Math.hypot(bx - ax, by - ay);
+    if (sp < 5) continue;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (i / trail.length * 0.5).toFixed(2) + ')'; ctx.lineWidth = 2 + i * 0.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  }
+}
+function render(S) {
+  const now = performance.now(), sc = (S && S.sc) || [0, 0];
+  if (!rp && S && Array.isArray(S.p) && S.s === 'playing') { HIST.push({ t: now, S }); while (HIST.length && now - HIST[0].t > 3500) HIST.shift(); }
+  if (seenSc && (sc[0] > seenSc[0] || sc[1] > seenSc[1])) {   // a goal: shake, flash the net, then replay the last 2 seconds at half speed
+    const g = sc[0] > seenSc[0] ? 0 : 1;
+    shakeNow(11, 0.6); net = { t0: now, x: g === 0 ? W - 5 : 5, y: Array.isArray(S.b) ? S.b[1] : H / 2 };
+    if (HIST.length > 30) rp = { begin: now + 1600, from: now - 2000, to: now, frames: HIST.slice() };
+    log('game', 'Goal replay queued');
+  }
+  seenSc = sc.slice();
+  if (S && typeof S.q === 'number' && S.q !== shotSeq) {   // shots shake the screen a little, hard ones more
+    shotSeq = S.q;
+    if (/shoots/.test(S.l || '')) shakeNow(/hard/.test(S.l) ? 7 : 3.5, 0.25);
+  }
+  let show = S, replay = false;
+  if (rp && now >= rp.begin) {
+    const tt = rp.from + (now - rp.begin) * 0.5;
+    if (tt > rp.to || (S && S.s === 'playing')) { rp = null; HIST.length = 0; trail = []; }
+    else {
+      let f = rp.frames[0]; for (const fr of rp.frames) { if (fr.t <= tt) f = fr; else break; }
+      show = Object.assign({}, f.S, { sc: sc, t: S ? S.t : f.S.t }); replay = true;
+    }
+  }
+  ctx.save();
+  if (now < shakeEnd) {
+    const k = shakeAmt * (shakeEnd - now) / 600;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.translate((Math.random() - 0.5) * k, (Math.random() - 0.5) * k);
+  } else shakeAmt = 0;
+  draw(show, replay);
+  ctx.restore();
+  if (net) {   // the net shakes and lights up where the ball went in
+    const a = (now - net.t0) / 900;
+    if (a > 1) net = null;
+    else {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.45 * (1 - a)).toFixed(2) + ')';
+      ctx.fillRect(net.x > W / 2 ? W - 12 : 0, GT, 12, GB - GT);
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - a)).toFixed(2) + ')'; ctx.lineWidth = 3;
+      for (let k = 0; k < 3; k++) { const r = 10 + (a * 70) + k * 18; ctx.beginPath(); ctx.arc(net.x, net.y, r, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  if (replay) {   // broadcast-style replay: letterbox bars, a REPLAY badge and how to skip
+    ctx.save();
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, 34); ctx.fillRect(0, H - 34, W, 34);
+    ctx.fillStyle = (Math.floor(now / 500) % 2) ? '#ef5350' : '#b71c1c'; ctx.beginPath(); ctx.arc(24, 17, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 18px Segoe UI, Arial'; ctx.textAlign = 'left'; ctx.fillText('REPLAY', 38, 24);
+    ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 14px Segoe UI, Arial'; ctx.fillText('SLOW MOTION', 120, 23);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.textAlign = 'right'; ctx.font = '14px Segoe UI, Arial'; ctx.fillText('Tap or say "skip"', W - 16, 23);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'bold 15px Segoe UI, Arial';
+    ctx.fillText('BLUE ' + sc[0] + ' - ' + sc[1] + ' RED', W / 2, H - 12);
+    ctx.restore();
+  }
+}
+
+// ---------------- main loop ----------------
+let last = performance.now(), sendT = 0, loopErr = false;
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+function loop(now) {
+  requestAnimationFrame(loop);   // schedule first, so one bad frame can't stop the game
+  if (now - last > 2000 && !document.hidden && last) log('warn', 'Page stalled for ' + Math.round(now - last) + ' ms');
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  try {
+  if (mode === 'guest') { render(snap || makeSnap()); syncPause(snap ? snap.s : ''); }
+  else {
+    if (mode !== 'idle') update(dt);
+    const S = makeSnap(); render(S); syncPause(S.s);
+    sendT -= dt;
+    if (mode === 'host' && match && sendT <= 0) { sendT = 1 / 20; match.presence({ role: 'host', s: S, h: myHeard }).catch(() => {}); }
+  }
+  } catch (e) { if (!loopErr) log('error', 'Game frame: ' + (e && e.message)); loopErr = true; console.error(e); }
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
