@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fortunepeak</title>
+<meta name="claude:search" content="Fortunepeak is a phone app for construction money. It tracks expenses, materials and stock, hourly labor, client payments, contract balance, loan draws and bank balances by project. You add, edit and delete entries by category such as plumbing or electrical, paid by cash, card or check. Blue blueprint look with a house that fills up as money is spent. Also known as a job cost tracker or contractor expense tracker.">
+<meta name="fortunepeak-test" content="yes">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1746c7">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <strong class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20 10 6l4 7 2-3 6 10Z"/></svg>Fortunepeak</strong>
+  <label class="pick"><span class="sr">Project</span><select id="project-pick"><option value="">All projects</option></select></label>
+</header>
+<p class="notice" id="notice" role="status" hidden></p>
+<main id="view" tabindex="-1"><p class="loading">Opening your records…</p></main>
+
+<nav class="tabs" aria-label="Main">
+  <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z"/></svg>Home</button>
+  <button data-tab="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6"/></svg>Records</button>
+  <button class="add" data-act="add-menu" aria-label="Add a record" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-tab="money"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 4l9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg>Loans &amp; bank</button>
+  <button data-tab="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</button>
+</nav>
+
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<noscript>Fortunepeak needs JavaScript turned on.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
