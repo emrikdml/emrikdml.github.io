@@ -143,6 +143,7 @@ export class PageStore {
 export class PhoneStore {
   canEmail = false;
   installable = true;
+  lastDay = document.querySelector('meta[name=fortunepeak-test]').content; // the test works through this day, YYYY-MM-DD
   #records = new Map(load('fp.test.records', []).map(r => [r.id, r]));
 
   start(on) {
@@ -157,8 +158,9 @@ export class PhoneStore {
     catch { this.on.error("This browser isn't letting the app save. Turn off private browsing and try again."); }
     this.#show();
   }
-  async put(record) { this.#records.set(record.id, record); this.#keep(); }
-  async remove(records) { records.forEach(r => this.#records.delete(r.id)); this.#keep(); }
+  get ended() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) > this.lastDay; }
+  async put(record) { if (this.ended) return this.#show(); this.#records.set(record.id, record); this.#keep(); }
+  async remove(records) { if (this.ended) return this.#show(); records.forEach(r => this.#records.delete(r.id)); this.#keep(); }
   saveFile = ServerStore.prototype.saveFile;
 }
 

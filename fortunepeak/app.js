@@ -15,6 +15,7 @@ const dayText = iso => {
 const pref = { get: k => { try { return localStorage.getItem('fp.' + k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem('fp.' + k, v); } catch { /* fine without it */ } } };
 
 const CATEGORIES = ['Plumbing', 'Electrical', 'Framing', 'Concrete', 'Roofing', 'HVAC', 'Drywall', 'Painting', 'Flooring', 'Permits & fees', 'Equipment rental', 'Other'];
+const longDay = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }); };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const NAMES = { expense: 'Expense', material: 'Material', labor: 'Labor', payment: 'Client payment', loan: 'Loan', draw: 'Loan draw', account: 'Account', bankentry: 'Bank entry', project: 'Project' };
 
@@ -182,7 +183,12 @@ function lockedScreen() {
     ${store.canEmail ? '<label class="field" style="width:100%"><span>Access key</span><input id="key" type="password" autocomplete="current-password" required></label><button class="btn">Unlock</button>' : ''}</form></div>`;
 }
 
+const endedScreen = () => `<div class="wrap"><div class="empty"><h2>The test period has ended</h2><p>This test version worked until ${longDay(store.lastDay)}. To keep using Fortunepeak, contact the person who sent you this link and agree to the terms for the full version.</p>
+  ${app.records.some(r => r.date) ? '<p>You can still download what you entered.</p><button class="btn" data-act="export">Download my records</button>' : ''}</div></div>`;
+
 function render(enter = false) {
+  $('.tabs').hidden = $('.pick').hidden = !!store.ended;
+  if (store.ended) { closeSheet(); $('#notice').hidden = true; $('#view').innerHTML = endedScreen(); return; }
   if (app.project && app.ready && !byId(app.project)) { app.project = ''; pref.set('project', ''); }
   const pick = $('#project-pick');
   pick.innerHTML = `<option value="">All projects</option>${projects().map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
@@ -191,7 +197,7 @@ function render(enter = false) {
   document.querySelectorAll('.tabs [data-tab]').forEach(b => (b.dataset.tab === app.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 
   const notice = app.offline ? (app.waiting ? `No connection. ${app.waiting} ${app.waiting === 1 ? 'change is' : 'changes are'} saved on this phone and will be sent later.` : 'No connection. You may be seeing older records.')
-    : app.records.some(r => r.sample) ? 'You’re looking at sample data. Remove it under More.' : store.installable ? 'Test version. Your records stay on this phone only.' : '';
+    : app.records.some(r => r.sample) ? 'You’re looking at sample data. Remove it under More.' : store.installable ? `Test version, works until ${longDay(store.lastDay)}. Records stay on this phone only.` : '';
   $('#notice').hidden = !notice;
   $('#notice').textContent = notice;
 
@@ -555,6 +561,10 @@ function start(kept = {}) {
     offline() { app.offline = true; render(); },
     error: text => toast(text),
   });
+}
+if (store.installable) { // lock an app that was left open past the last day
+  document.addEventListener('visibilitychange', () => store.ended && render());
+  setInterval(() => store.ended && !$('.tabs').hidden && render(), 60000);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ tab: app.tab, sheet: app.sheet?.type === 'record' ? { ...app.sheet, record: readForm(app.sheet.record.kind, app.sheet.record) } : null }));
