@@ -183,7 +183,7 @@ function lockedScreen() {
     ${store.canEmail ? '<label class="field" style="width:100%"><span>Access key</span><input id="key" type="password" autocomplete="current-password" required></label><button class="btn">Unlock</button>' : ''}</form></div>`;
 }
 
-const endedScreen = () => `<div class="wrap"><div class="empty"><h2>The test period has ended</h2><p>This test version worked until ${longDay(store.lastDay)}. To keep using Fortunepeak, contact the person who sent you this link and agree to the terms for the full version.</p>
+const endedScreen = () => `<div class="wrap"><div class="empty"><h2>The test period has ended</h2><p>This test version is closed. To keep using Fortunepeak, contact the person who sent you this link and agree to the terms for the full version.</p>
   ${app.records.some(r => r.date) ? '<p>You can still download what you entered.</p><button class="btn" data-act="export">Download my records</button>' : ''}</div></div>`;
 
 function render(enter = false) {
