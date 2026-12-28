@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>Render product images</title>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+// Renders one product as a transparent image. bake.py calls bake() for each colour.
+// Each image is the average of many renders with the light moved a little, which gives soft shadows.
+import * as THREE from 'three';
+import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
+import { buildModel, POSE } from '../models.js';
+import { COLOURS } from '../data.js';
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
+const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+window.bake = (id, colour, size = 900, N = 64) => {
+  renderer.setSize(size, size, false);
+  const scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.42;
+  const { hex, accent } = COLOURS[colour];
+  const model = buildModel(id, hex, accent); model.rotation.y = POSE[id]; scene.add(model);
+  const b = new THREE.Box3().setFromObject(model), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: '#0b2a20', opacity: 0.5 }));
+  floor.receiveShadow = true; scene.add(floor);
+  const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 50);
+  const R = Math.max(s.y, s.x * 1.02) * 0.5, d = R / Math.tan(10 * Math.PI / 180) / 0.7;
+  const el = 0.24; cam.position.set(0, c.y + d * Math.sin(el), d * Math.cos(el)); cam.lookAt(0, c.y - s.y * 0.02, 0);
+  const mk = () => { const l = new THREE.DirectionalLight('#fff', 1); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); const k = l.shadow.camera; k.left = k.bottom = -2.2; k.right = k.top = 2.2; k.near = 0.1; k.far = 14; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.012; l.target.position.set(0, c.y, 0); scene.add(l, l.target); return l; };
+  const key = mk(), dome = mk(); key.intensity = 2.1; dome.intensity = 1.7;
+  const gl = renderer.getContext(), px = new Uint8Array(size * size * 4), acc = new Float32Array(size * size * 4);
+  for (let i = 1; i <= N; i++) {
+    const h2 = halton(i, 2), h3 = halton(i, 3), h5 = halton(i, 5), h7 = halton(i, 7);
+    key.position.set(-3.2 + (h2 - 0.5) * 3, c.y + 5 + (h5 - 0.5) * 2, 3.2 + (h3 - 0.5) * 3);
+    const r = Math.sqrt(h5 * 0.96), t = h7 * Math.PI * 2; dome.position.set(r * Math.cos(t) * 6, c.y + Math.sqrt(1 - r * r) * 6, r * Math.sin(t) * 6);
+    cam.setViewOffset(size, size, h2 - 0.5, h3 - 0.5, size, size);
+    renderer.render(scene, cam); gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    for (let k = 0; k < acc.length; k++) acc[k] += px[k];
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const x = cv.getContext('2d'), im = x.createImageData(size, size);
+  for (let yy = 0; yy < size; yy++) for (let xx = 0; xx < size; xx++) {
+    const f = ((size - 1 - yy) * size + xx) * 4, q = (yy * size + xx) * 4, al = acc[f + 3] / N;
+    for (let k = 0; k < 3; k++) im.data[q + k] = al > 0 ? Math.min(255, acc[f + k] / N * 255 / al) : 0;
+    im.data[q + 3] = al;
+  }
+  x.putImageData(im, 0, 0); return cv.toDataURL('image/png');
+};
+window.ready = true;
+</script>

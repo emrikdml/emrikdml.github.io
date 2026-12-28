@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plonk: lamps, chairs and things for shelves</title>
+<meta name="description" content="A sample online shop. Pick things up, spin them round and fill a bag. Nothing is really for sale.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FBD55F">
+<meta property="og:title" content="Plonk, a sample shop">
+<meta property="og:description" content="Pick things up, spin them round and fill a bag. Nothing is really for sale.">
+<meta property="og:image" content="https://emrikdml.github.io/plonk/share.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the shop</a>
+<header class="bar">
+  <a class="logo" href="#/" aria-label="Plonk home">Plonk</a>
+  <nav class="nav" aria-label="Shop">
+    <a href="#/shop">Everything</a>
+    <a href="#/shop?cat=lighting">Lighting</a>
+    <a href="#/shop?cat=furniture">Furniture</a>
+    <a href="#/shop?cat=kitchen">Kitchen</a>
+    <a href="#/shop?cat=shelf">Shelf</a>
+  </nav>
+  <div class="tools">
+    <a class="tool wide" href="#/orders">Orders</a>
+    <a class="tool wide" href="#/saved">Saved</a>
+    <button class="bagbtn" type="button" data-act="bag"><span>Bag</span><b class="count" data-count>0</b></button>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer class="foot">
+  <p class="footlogo" aria-hidden="true">Plonk</p>
+  <div>
+    <p>This is a sample shop made by Emrik to show a design. The products aren't real, no payment is taken and nothing gets delivered.</p>
+    <p>Your bag and test orders stay in this browser. <button class="link" type="button" data-act="reset">Clear them</button></p>
+  </div>
+</footer>
+<nav class="tabs" aria-label="Main">
+  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a>
+  <a href="#/shop" data-tab="shop"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Shop</a>
+  <a href="#/saved" data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z"/></svg>Saved</a>
+  <a href="#/orders" data-tab="orders"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></svg>Orders</a>
+</nav>
+<dialog class="bag" aria-labelledby="bagtitle"></dialog>
+<div class="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:2rem">Plonk needs JavaScript. Turn it on and reload.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
