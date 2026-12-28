@@ -1,0 +1,143 @@
+/* Rhododendron pink, plum and truck yellow. Mukta covers Latin and Devanagari. Motion follows factory rules M1 to M5. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #1d0914);
+  --panel: light-dark(#fcedf2, #34132a);
+  --ink: light-dark(#2b0a1c, #fdeef4);
+  --soft: light-dark(#6f4a5c, #d3a9bd);
+  --line: light-dark(#ecccd7, #552540);
+  --rose: light-dark(#b3154a, #a01243);
+  --deep: light-dark(#7d0b38, #6a0830);
+  --link: light-dark(#a01243, #ff9dbd);
+  --yellow: #ffc22e;
+  --bad: light-dark(#a3260b, #ffb19b);
+  --ease: cubic-bezier(.22, 1, .36, 1);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+*, *::before, *::after { box-sizing: border-box }
+* { min-width: 0 }
+[hidden] { display: none !important }
+html { -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 Mukta, "Noto Sans Devanagari", system-ui, sans-serif; overflow-x: clip; padding-bottom: calc(40px + env(safe-area-inset-bottom)) }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0 }
+ul, ol { list-style: none }
+h2 { font-size: 22px; line-height: 1.25; font-weight: 700 }
+button, input, select, textarea { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; padding: 0; transition: transform 160ms var(--ease) }
+button:active { transform: scale(.97) }
+a { color: var(--link) }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 2px #2b0a1c }
+main:focus { outline: 0 }
+.soft { color: var(--soft) }
+.bad { color: var(--bad); font-weight: 500 }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 0 }
+.no { font-variant-numeric: tabular-nums; white-space: nowrap }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+/* top */
+#top { background: var(--rose); color: #fff; padding: calc(8px + env(safe-area-inset-top)) max(16px, calc(50% - 524px)) 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center }
+.brand { font-size: 22px; font-weight: 800; line-height: 44px; margin-inline-end: auto; text-align: start }
+.top-btn { min-height: 44px; padding: 0 10px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px }
+.roles { order: 9; flex-basis: 100%; display: flex; gap: 4px; background: var(--deep); border-radius: 12px; padding: 4px }
+.roles button { flex: 1; min-height: 44px; border-radius: 9px; font-weight: 500 }
+.roles [aria-pressed=true] { background: var(--yellow); color: #2b0a1c; font-weight: 700 }
+
+/* tracking hero */
+.hero { background: var(--rose); color: #fff; position: relative; overflow: hidden }
+.hero .in { position: relative; max-width: 760px; margin: 0 auto; padding: 16px 16px 0 }
+.hero h1 { font-size: clamp(32px, 8.5vw, 52px); line-height: 1.12; font-weight: 800 }
+.hero h1 + p { font-size: 18px; margin-top: 4px }
+.find { display: flex; gap: 8px; margin: 14px 0 0 }
+.find input { flex: 1; min-height: 50px; border: 0; border-radius: 10px; background: #fff; color: #2b0a1c; padding: 0 14px; font-size: 18px; font-variant-numeric: tabular-nums }
+.find input::placeholder { color: #7d5b6b }
+.hero .err { background: #fff; color: #a3260b; border-radius: 10px; padding: 8px 14px; margin-top: 8px; font-weight: 500 }
+.road { display: block; width: 100%; max-width: 640px; margin: 8px auto 0; overflow: visible; position: relative }
+.hills { position: absolute; inset: auto 0 0; width: 100%; height: 190px }
+.road text { font: 700 15px Mukta, sans-serif; fill: #fff }
+.truck { transition: transform 300ms var(--ease) }
+.enter .truck g { animation: drive 300ms var(--ease) both }
+@keyframes drive { from { transform: translateX(-36px); opacity: 0 } }
+
+.cols { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr) }
+@media (min-width: 820px) { .cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px } .cols { max-width: 960px; margin: 0 auto } }
+.stops { margin-top: 12px }
+.stops li { position: relative; padding: 0 0 20px 32px }
+.stops li::before { content: ""; position: absolute; inset-inline-start: 5px; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--rose) }
+.stops li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 10px; top: 22px; bottom: -4px; width: 2px; background: var(--line) }
+.stops li:first-child::before { inset-inline-start: 1px; top: 3px; width: 20px; height: 20px; background: var(--yellow); border: 5px solid var(--rose) }
+.stops b { font-weight: 700; display: block; line-height: 1.35 }
+.stops .soft { font-size: 15px }
+.enter .stops li { animation: rise 260ms var(--ease) both; animation-delay: calc(min(var(--i), 6) * 35ms) }
+@keyframes rise { from { transform: translateY(8px); opacity: 0 } }
+
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin-top: 12px }
+.facts dt { color: var(--soft) }
+.facts dd { font-weight: 500; overflow-wrap: anywhere }
+.pay { background: var(--panel); border-radius: 12px; padding: 12px 16px; margin-top: 16px }
+.pay b { font-size: 28px; line-height: 1.2; display: block; font-weight: 800 }
+
+/* forms */
+form.stack { display: grid; gap: 14px; margin-top: 12px }
+label { display: grid; gap: 4px; font-weight: 500 }
+label input, label select, label textarea { width: 100%; min-height: 48px; border: 1px solid var(--soft); border-radius: 10px; background: var(--bg); padding: 10px 12px; font-weight: 400 }
+label textarea { min-height: 80px; resize: vertical }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; align-items: end }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 14px }
+legend { font-weight: 700; font-size: 19px; padding: 0; margin-bottom: 6px }
+.pick { display: flex; flex-wrap: wrap; gap: 8px }
+.pick label { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px 0 12px; border: 1px solid var(--soft); border-radius: 10px }
+.pick input, .check input { width: 20px; min-height: 20px; height: 20px; accent-color: var(--rose); margin: 0; flex: none }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px }
+.btn { min-height: 48px; padding: 6px 18px; border-radius: 10px; font-weight: 700; background: var(--panel); color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25 }
+.btn.main { background: var(--rose); color: #fff }
+.btn.sun { background: var(--yellow); color: #2b0a1c }
+.btn[disabled] { opacity: .6 }
+.btns { display: flex; flex-wrap: wrap; gap: 8px }
+.btns .btn { flex: 1 1 auto }
+
+/* office */
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between }
+.tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 20px; overflow-x: auto }
+.tabs button { min-height: 48px; font-weight: 500; color: var(--soft); border-bottom: 4px solid transparent; flex: none }
+.tabs [aria-current] { color: var(--ink); font-weight: 700; border-color: var(--rose) }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px }
+.chips button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--panel); font-weight: 500 }
+.chips b { font-weight: 800; margin-inline-start: 4px }
+.chips [aria-pressed=true] { background: var(--rose); color: #fff }
+.search { width: 100%; min-height: 48px; border: 1px solid var(--soft); border-radius: 10px; background: var(--bg); padding: 0 14px }
+.rows { margin-top: 8px }
+.rows > li { border-bottom: 1px solid var(--line) }
+.row { width: 100%; text-align: start; padding: 12px 0; display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 12px }
+.row > * { overflow-wrap: anywhere }
+.row > :nth-child(even) { text-align: end }
+.row b { font-weight: 700 }
+@media (min-width: 820px) { .row { grid-template-columns: 1.3fr 1.3fr 1.2fr .7fr; align-items: center } .row > * { text-align: start !important } .row > .tag { justify-self: start } .row > :last-child { text-align: end !important } }
+.tag { font-weight: 700; color: var(--link) }
+.tag.warn { color: #2b0a1c; background: var(--yellow); border-radius: 6px; padding: 1px 8px }
+.empty { padding: 32px 0; color: var(--soft) }
+.note { background: var(--yellow); color: #2b0a1c; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-weight: 500 }
+section + section { margin-top: 32px }
+.line { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0 }
+.line > div { flex: 1 1 200px; overflow-wrap: anywhere }
+
+/* rider */
+.cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); margin-top: 12px }
+.card { background: var(--panel); border-radius: 16px; padding: 16px; display: grid; gap: 10px; align-content: start }
+.card .btn { background: var(--bg) } .card .btn.main { background: var(--rose) }
+.card h3 { font-size: 21px; line-height: 1.25 }
+.card .big { font-size: 26px; font-weight: 800; line-height: 1.2 }
+.enter .card { animation: rise 260ms var(--ease) both; animation-delay: calc(min(var(--i), 6) * 35ms) }
+
+/* sheet and toast */
+dialog { border: 0; padding: 0; color: inherit; background: var(--bg); width: min(100%, 620px); max-width: none; max-height: min(92dvh, 900px); margin: auto auto 0; border-radius: 20px 20px 0 0; overflow-y: auto; overscroll-behavior: contain }
+@media (min-width: 700px) { dialog { margin: auto; border-radius: 20px } }
+dialog::backdrop { background: #2b0a1c99 }
+dialog[open] { animation: up 260ms var(--ease) }
+@keyframes up { from { transform: translateY(32px); opacity: 0 } }
+.sheet-top { position: sticky; top: 0; background: var(--bg); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px 8px 20px; z-index: 1 }
+.close { width: 44px; height: 44px; font-size: 28px; line-height: 1; border-radius: 50%; background: var(--panel); flex: none }
+.sheet-in { padding: 4px 20px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 20px }
+.sheet-in .stops { margin-top: 0 }
+#toast { position: fixed; z-index: 5; inset: auto 16px calc(16px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 480px; background: #2b0a1c; color: #fff; border: 1px solid #ffffff40; border-radius: 12px; padding: 12px 16px; font-weight: 500; animation: up 220ms var(--ease) }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
