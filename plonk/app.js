@@ -72,7 +72,7 @@ function home() {
   const canvas = $('.shelf'), hero = $('.hero');
   let gone = false, stop = null;
   leave = () => { gone = true; stop?.(); };
-  import('./stage.js').then(({ heroShelf }) => {
+  import("./stage.js?v=2").then(({ heroShelf }) => {
     if (gone) return;
     stop = heroShelf(canvas, (id, c, x, y) => {
       const p = byId(id), met = $('.met');
@@ -151,7 +151,7 @@ function product(id, q) {
   const el = $('.stage');
   let gone = false;
   leave = () => { gone = true; stage?.destroy(); stage = null; };
-  import('./stage.js').then(({ productStage }) => {
+  import("./stage.js?v=2").then(({ productStage }) => {
     if (gone) return;
     stage = productStage($('canvas', el), id, c);
     if (lit) stage.light(true);

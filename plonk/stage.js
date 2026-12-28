@@ -58,11 +58,11 @@ function setShadowArea(key, x, y) {
 function drop(obj, height, delay, done) {
   let t = -delay; const base = obj.userData.base || 0;
   const fall = 0.3;
-  obj.visible = false;
+  obj.visible = false; obj.userData.waiting = true;
   return dt => {
     t += dt;
     if (t < 0) return true;
-    obj.visible = true;
+    obj.visible = true; obj.userData.waiting = false;
     if (t < fall) { obj.position.y = base + height * (1 - (t / fall) ** 2); obj.scale.set(0.97, 1.05, 0.97); return true; }
     const u = t - fall, k = Math.exp(-u * 11) * Math.cos(u * 30) * 0.16;
     obj.position.y = base; obj.scale.set(1 + k * 0.6, 1 - k, 1 + k * 0.6);
@@ -105,7 +105,7 @@ export function heroShelf(canvas, onPick) {
     if (!w || !h) return;
     const r = w / h;
     const pick = r < 1.25 ? ['reel', 'loaf', 'hum'] : r < 1.9 ? ['wiggle', 'reel', 'loaf', 'hum', 'puff'] : LINE_UP.map(l => l[0]);
-    const row = items.filter(i => { if (i.userData.on) return false; const on = pick.includes(i.userData.id); i.visible = on; return on; });
+    const row = items.filter(i => { if (i.userData.on) return false; const on = pick.includes(i.userData.id); i.visible = on && !i.userData.waiting; return on; });
     shown = items.filter(i => pick.includes(i.userData.on || i.userData.id));
     let x = 0;
     for (const i of row) { i.position.x = x - i.userData.cx + i.userData.w / 2; x += i.userData.w + i.userData.gap; }
